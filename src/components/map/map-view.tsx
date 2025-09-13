@@ -1,12 +1,12 @@
+
 'use client';
 
+import React from 'react';
 import {
   APIProvider,
   Map,
   AdvancedMarker,
-  Pin,
-  Polygon,
-  Polyline,
+  useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { speciesSightings, protectedZones, observationRoutes } from '@/lib/map-data';
 import { speciesInfo } from '@/lib/species';
@@ -32,6 +32,77 @@ const SpeciesMarker = ({ species }: { species: Species }) => {
   );
 };
 
+const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
+  const mapsLib = useMapsLibrary('maps');
+  const [Polygon, setPolygon] = React.useState<any>(null);
+  const [Polyline, setPolyline] = React.useState<any>(null);
+
+  React.useEffect(() => {
+    if (mapsLib) {
+      setPolygon(() => (mapsLib as any).Polygon);
+      setPolyline(() => (mapsLib as any).Polyline);
+    }
+  }, [mapsLib]);
+
+  const visibleSpecies = speciesSightings.features.filter(
+    (feature) => overlays[feature.properties.species as Species]
+  );
+  
+  if (!mapsLib || !Polygon || !Polyline) return null;
+
+  return (
+    <>
+      {/* Render Species Markers */}
+      {visibleSpecies.map((feature, index) => (
+        <AdvancedMarker
+          key={index}
+          position={{
+            lat: feature.geometry.coordinates[1],
+            lng: feature.geometry.coordinates[0],
+          }}
+        >
+          <SpeciesMarker species={feature.properties.species as Species} />
+        </AdvancedMarker>
+      ))}
+
+      {/* Render Protected Zones */}
+      {overlays.protectedZones &&
+        protectedZones.features.map((feature, index) => (
+          <Polygon
+            key={index}
+            paths={feature.geometry.coordinates[0].map((coords: number[]) => ({ lat: coords[1], lng: coords[0] }))}
+            strokeColor="hsl(var(--accent))"
+            strokeOpacity={0.8}
+            strokeWeight={2}
+            fillColor="hsl(var(--accent))"
+            fillOpacity={0.35}
+          />
+        ))}
+
+      {/* Render Observation Routes */}
+      {overlays.observationRoutes &&
+        observationRoutes.features.map((feature, index) => (
+          <Polyline
+            key={index}
+            path={feature.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]}))}
+            strokeColor="hsl(var(--primary))"
+            strokeOpacity={0.8}
+            strokeWeight={3}
+            icons={[{
+              icon: {
+                  path: 'M -1,0 1,0',
+                  strokeOpacity: 1,
+                  scale: 3,
+                  strokeColor: 'white'
+              },
+              offset: '0',
+              repeat: '20px'
+            }]}
+          />
+        ))}
+    </>
+  )
+}
 
 export default function MapView({ overlays }: { overlays: OverlayState }) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -53,10 +124,6 @@ export default function MapView({ overlays }: { overlays: OverlayState }) {
     );
   }
 
-  const visibleSpecies = speciesSightings.features.filter(
-    (feature) => overlays[feature.properties.species as Species]
-  );
-
   return (
     <APIProvider apiKey={apiKey}>
       <Map
@@ -69,54 +136,7 @@ export default function MapView({ overlays }: { overlays: OverlayState }) {
         disableDefaultUI={true}
         className="h-full w-full"
       >
-        {/* Render Species Markers */}
-        {visibleSpecies.map((feature, index) => (
-          <AdvancedMarker
-            key={index}
-            position={{
-              lat: feature.geometry.coordinates[1],
-              lng: feature.geometry.coordinates[0],
-            }}
-          >
-            <SpeciesMarker species={feature.properties.species as Species} />
-          </AdvancedMarker>
-        ))}
-
-        {/* Render Protected Zones */}
-        {overlays.protectedZones &&
-          protectedZones.features.map((feature, index) => (
-            <Polygon
-              key={index}
-              paths={feature.geometry.coordinates}
-              strokeColor="hsl(var(--accent))"
-              strokeOpacity={0.8}
-              strokeWeight={2}
-              fillColor="hsl(var(--accent))"
-              fillOpacity={0.35}
-            />
-          ))}
-
-        {/* Render Observation Routes */}
-        {overlays.observationRoutes &&
-          observationRoutes.features.map((feature, index) => (
-            <Polyline
-              key={index}
-              path={feature.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]}))}
-              strokeColor="hsl(var(--primary))"
-              strokeOpacity={0.8}
-              strokeWeight={3}
-              icons={[{
-                icon: {
-                    path: 'M -1,0 1,0',
-                    strokeOpacity: 1,
-                    scale: 3,
-                    strokeColor: 'white'
-                },
-                offset: '0',
-                repeat: '20px'
-              }]}
-            />
-          ))}
+        <MapFeatures overlays={overlays} />
       </Map>
     </APIProvider>
   );
