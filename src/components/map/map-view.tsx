@@ -139,7 +139,7 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
       <Map
         key={is3D ? '3d' : '2d'}
         defaultCenter={TOKYO_BAY_CENTER}
-        defaultZoom={12}
+        defaultZoom={is3D ? 16 : 12}
         mapId={mapId}
         tilt={is3D ? 75 : 0}
         heading={is3D ? 30 : 0}
