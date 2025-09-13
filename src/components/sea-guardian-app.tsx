@@ -1,0 +1,64 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Sidebar,
+  SidebarProvider,
+  SidebarContent,
+  SidebarInset,
+  SidebarHeader,
+  SidebarFooter,
+  SidebarSeparator,
+} from '@/components/ui/sidebar';
+import Header from '@/components/layout/header';
+import ControlPanel from '@/components/sidebar/control-panel';
+import AiAssistant from '@/components/sidebar/ai-assistant';
+import MapView from '@/components/map/map-view';
+import type { OverlayState } from '@/lib/types';
+import { Wave } from 'lucide-react';
+import Link from 'next/link';
+
+const initialOverlays: OverlayState = {
+  whales: true,
+  turtles: true,
+  dolphins: true,
+  protectedZones: true,
+  observationRoutes: false,
+};
+
+export default function SeaGuardianApp() {
+  const [overlays, setOverlays] = useState<OverlayState>(initialOverlays);
+
+  return (
+    <SidebarProvider defaultOpen>
+      <Sidebar
+        collapsible="icon"
+        className="border-r border-sidebar-border"
+      >
+        <SidebarHeader className='p-0'>
+          <div className="flex h-14 items-center gap-2 p-4 lg:h-16">
+            <Button asChild variant="ghost" size="icon" className='text-primary'>
+                <Link href="/">
+                    <Wave size={24}/>
+                </Link>
+            </Button>
+            <h1 className="text-lg font-semibold text-primary">Sea Guardian</h1>
+          </div>
+        </SidebarHeader>
+        <SidebarContent>
+          <ControlPanel overlays={overlays} setOverlays={setOverlays} />
+        </SidebarContent>
+        <SidebarSeparator />
+        <SidebarFooter className="p-0">
+          <AiAssistant />
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarInset>
+        <Header />
+        <div className="flex-1 overflow-hidden">
+          <MapView overlays={overlays} />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
