@@ -29,6 +29,9 @@ const initialOverlays: OverlayState = {
 
 export default function SeaGuardianApp() {
   const [overlays, setOverlays] = useState<OverlayState>(initialOverlays);
+  const [is3D, setIs3D] = useState(true);
+
+  const toggle3D = () => setIs3D(prev => !prev);
 
   return (
     <SidebarProvider defaultOpen>
@@ -55,9 +58,9 @@ export default function SeaGuardianApp() {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <Header />
+        <Header is3D={is3D} onToggle3D={toggle3D} />
         <div className="flex-1 overflow-hidden">
-          <MapView overlays={overlays} />
+          <MapView overlays={overlays} is3D={is3D} />
         </div>
       </SidebarInset>
     </SidebarProvider>

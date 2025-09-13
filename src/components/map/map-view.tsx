@@ -108,7 +108,13 @@ const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
   )
 }
 
-export default function MapView({ overlays }: { overlays: OverlayState }) {
+type MapViewProps = {
+  overlays: OverlayState;
+  is3D: boolean;
+};
+
+
+export default function MapView({ overlays, is3D }: MapViewProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const mapId = process.env.NEXT_PUBLIC_MAP_ID;
 
@@ -134,7 +140,7 @@ export default function MapView({ overlays }: { overlays: OverlayState }) {
         defaultCenter={TOKYO_BAY_CENTER}
         defaultZoom={9}
         mapId={mapId}
-        tilt={60}
+        tilt={is3D ? 60 : 0}
         heading={30}
         gestureHandling={'greedy'}
         disableDefaultUI={true}
