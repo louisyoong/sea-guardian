@@ -125,9 +125,9 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
             <CardContent className="p-6">
                 <h2 className="text-lg font-semibold text-destructive">Configuration Error</h2>
                 <p className="mt-2 text-sm text-muted-foreground">
-                    Google Maps API Key or Map ID is missing. Please create a <code>.env.local</code> file and set <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> and <code>NEXT_PUBLIC_MAP_ID</code>.
+                    Google Maps API Key or Map ID is missing. Please create a <code>.env.local</code> file and set <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> and <code>NEXT_PUBLIC_MAP_ID</code>. Make sure your Map ID has "Vector" maps for JavaScript enabled.
                 </p>
-                <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener noreferrer" className='text-primary text-sm font-medium mt-4 inline-block'>Get API Key</a>
+                <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener noreferrer" className='text-primary text-sm font-medium mt-4 inline-block'>Get API Key & Map ID</a>
             </CardContent>
         </Card>
       </div>
@@ -139,9 +139,9 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
       <Map
         key={is3D ? '3d' : '2d'}
         defaultCenter={TOKYO_BAY_CENTER}
-        defaultZoom={10}
+        defaultZoom={12}
         mapId={mapId}
-        tilt={is3D ? 60 : 0}
+        tilt={is3D ? 75 : 0}
         heading={is3D ? 30 : 0}
         gestureHandling={'greedy'}
         disableDefaultUI={true}
