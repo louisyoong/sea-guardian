@@ -15,8 +15,9 @@ import ControlPanel from '@/components/sidebar/control-panel';
 import AiAssistant from '@/components/sidebar/ai-assistant';
 import MapView from '@/components/map/map-view';
 import type { OverlayState } from '@/lib/types';
-import { Wave } from 'lucide-react';
+import { Waves } from 'lucide-react';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 const initialOverlays: OverlayState = {
   whales: true,
@@ -39,7 +40,7 @@ export default function SeaGuardianApp() {
           <div className="flex h-14 items-center gap-2 p-4 lg:h-16">
             <Button asChild variant="ghost" size="icon" className='text-primary'>
                 <Link href="/">
-                    <Wave size={24}/>
+                    <Waves size={24}/>
                 </Link>
             </Button>
             <h1 className="text-lg font-semibold text-primary">Sea Guardian</h1>
