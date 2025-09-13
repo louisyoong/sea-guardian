@@ -1,26 +1,51 @@
-import type { SVGProps } from 'react';
-import type { Species } from '@/lib/types';
+// components/species.tsx
+import type { SVGProps } from "react";
+import type { Species } from "@/lib/types";
 
-const WhaleIcon = (props: SVGProps<SVGSVGElement>) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
-    <path d="M21.999 10.999C21.999 7.999 20.499 6.009 17.5 5.509C17.5 4.509 17.159 3.419 16.239 2.5C14.999 1.269 12.999 1.439 12.999 2.999C12.999 4.999 11.499 5.999 9.499 5.999C9.499 4.999 7.999 2.999 5.499 2.999C2.999 2.999 1.579 4.229 1.099 6.259C-0.001 10.599 3.999 13.999 3.999 16.499C3.999 18.999 -0.001 20.999 4.999 20.999C7.499 20.999 9.499 18.999 9.499 16.499C9.499 13.999 12.499 10.499 16.999 10.499C17.999 10.499 18.669 10.739 19.169 11.089C19.999 11.669 20.249 12.499 18.999 12.499C17.749 12.499 16.999 13.249 16.999 14.499C16.999 15.659 17.809 16.299 18.679 15.939C20.499 15.159 21.999 13.999 21.999 10.999Z" />
-  </svg>
+const Svg = (p: SVGProps<SVGSVGElement>) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 64 64"
+    fill="currentColor"
+    aria-hidden
+    focusable={false}
+    width={64}
+    height={64}
+    {...p}
+  />
 );
 
-const TurtleIcon = (props: SVGProps<SVGSVGElement>) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
-    <path d="M20,8.18V3h-5.18L12,0.82L9.18,3H4v5.18L1.82,10L4,14.82V20h5.18L12,22.18L14.82,20H20v-5.18L22.18,10L20,8.18z M15,15H9v-2h6V15z M16,10H8V8h8V10z" />
-  </svg>
+export const WhaleIcon = (props: SVGProps<SVGSVGElement>) => (
+  <Svg {...props}>
+    <path d="M6 37c0-5 6-9 15-9 1 0 2 0 3 0 2-4 7-7 13-8 4-1 9-1 12 1 2 1 4 2 5 4 1 2 2 4 2 6 0 7-6 12-15 14-7 2-16 3-24 2-7-1-11-4-11-10Zm39-14c-2 0-4 1-4 3s2 3 4 3 4-1 4-3-2-3-4-3Zm-31 6c-4 1-6 3-6 6 0 3 2 5 6 6 4 1 11 1 17 0 7-2 12-5 13-9 0-2 0-4-2-6-3-2-10-1-15 1-2 1-4 2-5 4h-4c-1 0-3 0-4 0Z" />
+    <path d="M8 30c-2-1-3-3-3-5 0-2 1-3 2-4 2 1 4 3 5 5l2 3-3 1c-1 0-2 0-3 0Z" />
+  </Svg>
 );
 
-const DolphinIcon = (props: SVGProps<SVGSVGElement>) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
-    <path d="M12,2C6.48,2,2,6.48,2,12s4.48,10,10,10s10-4.48,10-10S17.52,2,12,2z M12,20c-4.41,0-8-3.59-8-8s3.59-8,8-8s8,3.59,8,8S16.41,20,12,20z M12.5,12.25c-1,0-2-0.5-2-1.5c0-1.67,1.83-3.33,3.5-4.25C13.5,6.5,13,7.5,13,8.5c0,1-0.5,2-1.5,2H11v2h1.5V12.25z M10,14c-1.67,0-3.33-1.83-4.25-3.5C5.5,11,6.5,11.5,7.5,11.5c1,0,2,0.5,2,1.5v1H10z" />
-  </svg>
+export const TurtleIcon = (props: SVGProps<SVGSVGElement>) => (
+  <Svg {...props}>
+    <path d="M32 16c-9 0-16 7-16 16s7 16 16 16 16-7 16-16-7-16-16-16Zm0 6c6 0 10 5 10 10s-4 10-10 10-10-5-10-10 4-10 10-10Z" />
+    <path d="M32 10c2 0 4 2 4 4v3h-8v-3c0-2 2-4 4-4Z" />
+    <path d="M32 54c-2 0-4-2-4-4v-3h8v3c0 2-2 4-4 4Z" />
+    <path d="M9 30c2-3 6-4 9-2l2 1-1 3c-1 3-3 5-6 6l-3 1-2-3c-1-2 0-4 1-6Z" />
+    <path d="M55 30c-2-3-6-4-9-2l-2 1 1 3c1 3 3 5 6 6l3 1 2-3c1-2 0-4-1-6Z" />
+  </Svg>
 );
 
-export const speciesInfo: Record<Species, { name: string; icon: React.FC<SVGProps<SVGSVGElement>>, color: string }> = {
-  whales: { name: 'Whales', icon: WhaleIcon, color: 'hsl(210 89% 64%)' },
-  turtles: { name: 'Sea Turtles', icon: TurtleIcon, color: 'hsl(140 60% 48%)' },
-  dolphins: { name: 'Dolphins', icon: DolphinIcon, color: 'hsl(300 89% 64%)' },
+export const DolphinIcon = (props: SVGProps<SVGSVGElement>) => (
+  <Svg {...props}>
+    <path d="M10 37c2-8 12-15 23-16 4-6 11-9 18-8l3 1-3 3c-2 2-4 4-5 6 5 2 9 6 9 11 0 1-1 2-2 2-3 0-6-1-9-3-4 7-12 12-22 12-6 0-10-3-12-8Z" />
+    <path d="M30 20c-1 2-1 4 1 5 2 0 4-2 5-4-2-1-4-1-6-1Z" />
+    <path d="M18 43c2 2 4 3 7 3-3 3-7 4-11 3-1-1-1-2 0-3l4-3Z" />
+    <circle cx="47" cy="18.5" r="1.2" />
+  </Svg>
+);
+
+export const speciesInfo: Record<
+  Species,
+  { name: string; icon: React.FC<SVGProps<SVGSVGElement>>; color: string }
+> = {
+  whales: { name: "Whales", icon: WhaleIcon, color: "hsl(210 89% 64%)" },
+  turtles: { name: "Sea Turtles", icon: TurtleIcon, color: "hsl(140 60% 48%)" },
+  dolphins: { name: "Dolphins", icon: DolphinIcon, color: "hsl(300 89% 64%)" },
 };

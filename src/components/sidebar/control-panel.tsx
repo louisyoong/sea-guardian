@@ -1,11 +1,15 @@
-'use client';
+"use client";
 
-import { Switch } from '@/components/ui/switch';
-import { Label } from '@/components/ui/label';
-import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel } from '@/components/ui/sidebar';
-import type { OverlayState, Species } from '@/lib/types';
-import { speciesInfo } from '@/lib/species';
-import { Route, Shield } from 'lucide-react';
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+} from "@/components/ui/sidebar";
+import type { OverlayState, Species } from "@/lib/types";
+import { speciesInfo } from "@/lib/species";
+import { Route, Shield } from "lucide-react";
 
 type ControlPanelProps = {
   overlays: OverlayState;
@@ -34,7 +38,10 @@ const LayerToggle = ({
   </div>
 );
 
-export default function ControlPanel({ overlays, setOverlays }: ControlPanelProps) {
+export default function ControlPanel({
+  overlays,
+  setOverlays,
+}: ControlPanelProps) {
   const handleToggle = (layer: keyof OverlayState) => {
     setOverlays((prev) => ({ ...prev, [layer]: !prev[layer] }));
   };
@@ -43,7 +50,9 @@ export default function ControlPanel({ overlays, setOverlays }: ControlPanelProp
     <SidebarGroup>
       <SidebarGroupLabel>Map Layers</SidebarGroupLabel>
       <SidebarGroupContent className="space-y-3 p-2">
-        <h3 className="text-sm font-medium text-muted-foreground">Species Sightings</h3>
+        <h3 className="text-sm font-medium text-muted-foreground">
+          Species Sightings
+        </h3>
         {Object.keys(speciesInfo).map((key) => {
           const speciesKey = key as Species;
           const { name, icon } = speciesInfo[speciesKey];
@@ -59,19 +68,21 @@ export default function ControlPanel({ overlays, setOverlays }: ControlPanelProp
           );
         })}
 
-        <h3 className="pt-2 text-sm font-medium text-muted-foreground">Zones & Routes</h3>
+        <h3 className="pt-2 text-sm font-medium text-muted-foreground">
+          Zones & Routes
+        </h3>
         <LayerToggle
           id="protected-zones"
           label="Protected Zones"
           checked={overlays.protectedZones}
-          onCheckedChange={() => handleToggle('protectedZones')}
+          onCheckedChange={() => handleToggle("protectedZones")}
           icon={Shield}
         />
         <LayerToggle
           id="observation-routes"
           label="Observation Routes"
           checked={overlays.observationRoutes}
-          onCheckedChange={() => handleToggle('observationRoutes')}
+          onCheckedChange={() => handleToggle("observationRoutes")}
           icon={Route}
         />
       </SidebarGroupContent>

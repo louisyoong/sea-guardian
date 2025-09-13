@@ -194,7 +194,7 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
           heading={25}
           range={1200}
           mode="HYBRID"
-          style={{ width: "100%", height: "100%" }}
+          overlays={overlays} // ✅ required
         />
       </div>
     );
