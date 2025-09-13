@@ -9,7 +9,7 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { speciesSightings, protectedZones, observationRoutes } from '@/lib/map-data';
-import { speciesInfo } from '@/lib/species';
+import { speciesInfo } from '@/lib/species.tsx';
 import type { OverlayState, Species } from '@/lib/types';
 import { Card, CardContent } from '../ui/card';
 
@@ -60,7 +60,7 @@ const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
     
     const activePolylines: google.maps.Polyline[] = [];
     if (overlays.observationRoutes) {
-      observationRoutes.features.forEach((feature) => {
+      observationRoutes.features.forEach((feature: { geometry: { coordinates: any[]; }; }) => {
         const polyline = new mapsLib.Polyline({
             path: feature.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]})),
             strokeColor: "hsl(var(--primary))",
