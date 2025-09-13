@@ -9,7 +9,7 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { speciesSightings, protectedZones, observationRoutes } from '@/lib/map-data';
-import { speciesInfo } from '@/lib/species.tsx';
+import { speciesInfo } from '@/lib/species';
 import type { OverlayState, Species } from '@/lib/types';
 import { Card, CardContent } from '../ui/card';
 
@@ -137,6 +137,7 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
   return (
     <APIProvider apiKey={apiKey}>
       <Map
+        key={is3D ? '3d' : '2d'}
         defaultCenter={TOKYO_BAY_CENTER}
         defaultZoom={10}
         mapId={mapId}
