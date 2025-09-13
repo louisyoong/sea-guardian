@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from 'react';
@@ -6,13 +5,13 @@ import {
   APIProvider,
   Map,
   AdvancedMarker,
+  useMap,
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { speciesSightings, protectedZones, observationRoutes } from '@/lib/map-data';
 import { speciesInfo } from '@/lib/species';
 import type { OverlayState, Species } from '@/lib/types';
 import { Card, CardContent } from '../ui/card';
-import type { SVGProps } from 'react';
 
 const TOKYO_BAY_CENTER = { lat: 35.5, lng: 139.9 };
 
@@ -33,22 +32,63 @@ const SpeciesMarker = ({ species }: { species: Species }) => {
 };
 
 const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
+  const map = useMap();
   const mapsLib = useMapsLibrary('maps');
-  const [Polygon, setPolygon] = React.useState<any>(null);
-  const [Polyline, setPolyline] = React.useState<any>(null);
-
-  React.useEffect(() => {
-    if (mapsLib) {
-      setPolygon(() => (mapsLib as any).Polygon);
-      setPolyline(() => (mapsLib as any).Polyline);
-    }
-  }, [mapsLib]);
-
+  
   const visibleSpecies = speciesSightings.features.filter(
     (feature) => overlays[feature.properties.species as Species]
   );
   
-  if (!mapsLib || !Polygon || !Polyline) return null;
+  React.useEffect(() => {
+    if (!map || !mapsLib) return;
+
+    const activePolygons: google.maps.Polygon[] = [];
+    if (overlays.protectedZones) {
+      protectedZones.features.forEach((feature) => {
+        const polygon = new mapsLib.Polygon({
+          paths: feature.geometry.coordinates[0].map((coords: number[]) => ({ lat: coords[1], lng: coords[0] })),
+          strokeColor: "hsl(var(--accent))",
+          strokeOpacity: 0.8,
+          strokeWeight: 2,
+          fillColor: "hsl(var(--accent))",
+          fillOpacity: 0.35,
+          map: map,
+        });
+        activePolygons.push(polygon);
+      });
+    }
+    
+    const activePolylines: google.maps.Polyline[] = [];
+    if (overlays.observationRoutes) {
+      observationRoutes.features.forEach((feature) => {
+        const polyline = new mapsLib.Polyline({
+            path: feature.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]})),
+            strokeColor: "hsl(var(--primary))",
+            strokeOpacity: 0.8,
+            strokeWeight: 3,
+            icons: [{
+              icon: {
+                  path: 'M -1,0 1,0',
+                  strokeOpacity: 1,
+                  scale: 3,
+                  strokeColor: 'white'
+              },
+              offset: '0',
+              repeat: '20px'
+            }],
+            map: map,
+        });
+        activePolylines.push(polyline);
+      });
+    }
+
+    return () => {
+      activePolygons.forEach(p => p.setMap(null));
+      activePolylines.forEach(p => p.setMap(null));
+    };
+
+  }, [map, mapsLib, overlays.protectedZones, overlays.observationRoutes]);
+
 
   return (
     <>
@@ -64,42 +104,6 @@ const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
           <SpeciesMarker species={feature.properties.species as Species} />
         </AdvancedMarker>
       ))}
-
-      {/* Render Protected Zones */}
-      {overlays.protectedZones &&
-        protectedZones.features.map((feature, index) => (
-          <Polygon
-            key={index}
-            paths={feature.geometry.coordinates[0].map((coords: number[]) => ({ lat: coords[1], lng: coords[0] }))}
-            strokeColor="hsl(var(--accent))"
-            strokeOpacity={0.8}
-            strokeWeight={2}
-            fillColor="hsl(var(--accent))"
-            fillOpacity={0.35}
-          />
-        ))}
-
-      {/* Render Observation Routes */}
-      {overlays.observationRoutes &&
-        observationRoutes.features.map((feature, index) => (
-          <Polyline
-            key={index}
-            path={feature.geometry.coordinates.map(c => ({lat: c[1], lng: c[0]}))}
-            strokeColor="hsl(var(--primary))"
-            strokeOpacity={0.8}
-            strokeWeight={3}
-            icons={[{
-              icon: {
-                  path: 'M -1,0 1,0',
-                  strokeOpacity: 1,
-                  scale: 3,
-                  strokeColor: 'white'
-              },
-              offset: '0',
-              repeat: '20px'
-            }]}
-          />
-        ))}
     </>
   )
 }
