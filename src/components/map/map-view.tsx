@@ -138,10 +138,10 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
     <APIProvider apiKey={apiKey}>
       <Map
         defaultCenter={TOKYO_BAY_CENTER}
-        defaultZoom={9}
+        defaultZoom={10}
         mapId={mapId}
         tilt={is3D ? 60 : 0}
-        heading={30}
+        heading={is3D ? 30 : 0}
         gestureHandling={'greedy'}
         disableDefaultUI={true}
         className="h-full w-full"
