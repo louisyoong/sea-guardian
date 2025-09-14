@@ -30,7 +30,7 @@ const LayerToggle = ({
   icon: React.ElementType;
 }) => (
   <div className="flex items-center justify-between rounded-lg bg-secondary p-3">
-    <Label htmlFor={id} className="flex items-center gap-3">
+    <Label htmlFor={id} className="flex items-center gap-2">
       <Icon className="h-5 w-5 text-secondary-foreground" />
       <span>{label}</span>
     </Label>
@@ -48,7 +48,7 @@ export default function ControlPanel({
 
   return (
     <SidebarGroup>
-      <SidebarGroupContent className="space-y-3 p-2">
+      <SidebarGroupContent className="space-y-2 p-2">
         <h3 className="text-sm font-medium text-muted-foreground">
           Species Sightings
         </h3>

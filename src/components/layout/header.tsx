@@ -12,16 +12,16 @@ type HeaderProps = {
 
 export default function Header({ is3D, onToggle3D }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-10 flex h-14 w-full items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm lg:h-16 lg:px-6">
+    <header className="sticky top-0 z-10 flex h-10 w-full items-center justify-between border-b bg-background/80 px-4 backdrop-blur-sm lg:h-16 lg:px-6">
       <div className="flex items-center gap-2">
-        <SidebarTrigger className="group-data-[sidebar-hidden=false]/sidebar-wrapper:hidden">
+        {/* <SidebarTrigger className="group-data-[sidebar-hidden=false]/sidebar-wrapper:hidden">
           <Menu />
-        </SidebarTrigger>
-        <h1 className="text-lg font-semibold">
+        </SidebarTrigger> */}
+        <h1 className="text-sm font-semibold">
           Protected Species Observer Map
         </h1>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <Button
           variant={is3D ? "secondary" : "ghost"}
           size="icon"
