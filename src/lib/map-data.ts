@@ -1,22 +1,56 @@
+// lib/map-data.ts
 import type { Feature, FeatureCollection, Point, Polygon, LineString } from 'geojson';
 
+// Okinawa area bounds used below (roughly):
+// lng: 127.3 – 128.1  |  lat: 26.0 – 26.9
+
 // --- Species Sightings (Points) ---
+
+// Whales (kept small, just relocated to Okinawa waters)
 const whaleSightings: Feature<Point>[] = [
-  { type: 'Feature', properties: { species: 'whales' }, geometry: { type: 'Point', coordinates: [139.8, 35.4] } },
-  { type: 'Feature', properties: { species: 'whales' }, geometry: { type: 'Point', coordinates: [140.1, 35.25] } },
+  { type: 'Feature', properties: { species: 'whales' }, geometry: { type: 'Point', coordinates: [128.45, 26.05] } },
+  { type: 'Feature', properties: { species: 'whales' }, geometry: { type: 'Point', coordinates: [127.52, 26.10] } },
+  { type: 'Feature', properties: { species: 'whales' }, geometry: { type: 'Point', coordinates: [127.40, 26.15] } },
+  { type: 'Feature', properties: { species: 'whales' }, geometry: { type: 'Point', coordinates: [127.35, 26.08] } },
 ];
 
+// Turtles (~10 sightings, coastal/reef-adjacent around central–south Okinawa)
+// Turtles (~10 sightings) — clustered around Aka Island (Kerama), near shore/reef
 const turtleSightings: Feature<Point>[] = [
-  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [139.75, 35.55] } },
-  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [139.9, 35.6] } },
-  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [140.05, 35.45] } },
+  // West & northwest fringing reefs of Aka
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.300, 26.215] } },
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.292, 26.222] } },
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.308, 26.228] } },
+
+  // North & northeast shallows toward Aka-Ojima channel
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.83, 26.513] } },
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.333, 26.232] } },
+
+  // East reef slope facing Zamami strait
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.342, 26.220] } },
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.336, 26.210] } },
+
+  // South & southwest lagoon mouths
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.315, 26.198] } },
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.300, 26.205] } },
+
+  // Offshore patch reef just west of Aka
+  { type: 'Feature', properties: { species: 'turtles' }, geometry: { type: 'Point', coordinates: [127.282, 26.210] } },
 ];
 
+
+// Dolphins (~10 sightings, a bit further offshore NE/E of the island)
 const dolphinSightings: Feature<Point>[] = [
-  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [139.85, 35.5] } },
-  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [139.95, 35.35] } },
-  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [139.7, 35.3] } },
-  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [140.0, 35.2] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.45, 26.15] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.45, 27.05] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.35, 26.05] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.95, 26.35] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.88, 26.52] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.76, 26.46] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [128.00, 26.42] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.92, 26.38] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.83, 26.50] } },
+  { type: 'Feature', properties: { species: 'dolphins' }, geometry: { type: 'Point', coordinates: [127.97, 26.47] } },
 ];
 
 export const speciesSightings: FeatureCollection<Point> = {
@@ -25,26 +59,28 @@ export const speciesSightings: FeatureCollection<Point> = {
 };
 
 // --- Protected Zones (Polygons) ---
+// Kept at two zones; relocated to Okinawa waters.
+// Ring coordinates are closed (last = first).
 export const protectedZones: FeatureCollection<Polygon> = {
   type: 'FeatureCollection',
   features: [
     {
       type: 'Feature',
-      properties: { name: 'Uraga Channel Breeding Ground', protection_level: 'High' },
+      properties: { name: 'Southern Reef Conservation Area', protection_level: 'High' },
       geometry: {
         type: 'Polygon',
         coordinates: [[
-          [139.7, 35.2], [139.8, 35.2], [139.8, 35.3], [139.7, 35.3], [139.7, 35.2]
+          [127.55, 26.15], [127.65, 26.15], [127.65, 26.22], [127.55, 26.22], [127.55, 26.15]
         ]]
       }
     },
     {
       type: 'Feature',
-      properties: { name: 'Banzu Tidal Flat Conservation Area', protection_level: 'Medium' },
+      properties: { name: 'East Offshore Breeding Ground', protection_level: 'Medium' },
       geometry: {
         type: 'Polygon',
         coordinates: [[
-          [139.85, 35.55], [140.0, 35.55], [140.0, 35.65], [139.85, 35.65], [139.85, 35.55]
+          [127.88, 26.35], [128.00, 26.35], [128.00, 26.45], [127.88, 26.45], [127.88, 26.35]
         ]]
       }
     }
@@ -52,31 +88,71 @@ export const protectedZones: FeatureCollection<Polygon> = {
 };
 
 // --- Observation Routes (Lines) ---
+// Adjusted: One route connects Whale sighting at (128.45, 26.05)
+// to Dolphin sighting at (127.45, 27.05)
+
+// --- Observation Routes (Lines) ---
+// Two example routes centered on the requested species locations.
+// --- Observation Routes (Lines) ---
+// Longer, more natural-looking patrol/survey tracks
 export const observationRoutes: FeatureCollection<LineString> = {
-  type: 'FeatureCollection',
+  type: "FeatureCollection",
   features: [
     {
-      type: 'Feature',
-      properties: { route_name: 'Southern Loop Patrol' },
+      type: "Feature",
+      properties: {
+        species: "whales",
+        route_name: "Whales – Offshore Migration Track",
+        name: "Whales – Offshore Migration Track",
+      },
       geometry: {
-        type: 'LineString',
-        coordinates: [
-          [139.75, 35.15], [140.0, 35.18], [140.1, 35.3], [139.9, 35.4]
-        ]
-      }
+        type: "LineString",
+       coordinates: [
+          // Long sweeping offshore route south → north
+          [128.35, 25.85],
+          [128.38, 25.92],
+          [128.42, 26.00],
+          [128.45, 26.05], // given center point
+          [128.50, 26.12],
+          [128.55, 26.18],
+          [128.60, 26.25],
+          [128.65, 26.32],
+          [128.70, 26.38],
+          [128.74, 26.45],
+          [128.78, 26.52],
+          [128.82, 26.60],
+          [128.85, 26.68],
+          [128.88, 26.75],
+        ],
+      },
     },
     {
-      type: 'Feature',
-      properties: { route_name: 'Northern Bay Survey' },
+      type: "Feature",
+      properties: {
+        species: "dolphins",
+        route_name: "Dolphins – Northern Bay Survey",
+        name: "Dolphins – Northern Bay Survey",
+      },
       geometry: {
-        type: 'LineString',
+        type: "LineString",
         coordinates: [
-          [139.7, 35.6], [139.8, 35.68], [139.95, 35.65], [140.05, 35.5]
-        ]
-      }
-    }
-  ]
+          // Start west of center
+          [127.40, 27.00],
+          [127.42, 27.03],
+          [127.45, 27.05], // given center point
+          [127.48, 27.08],
+          [127.52, 27.10],
+          [127.55, 27.12],
+          [127.60, 27.08],
+          [127.62, 27.05],
+          [127.58, 27.00],
+        ],
+      },
+    },
+  ],
 };
+
+
 
 // --- Combined Data for AI Context ---
 export const allMapData = {

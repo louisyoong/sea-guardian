@@ -48,7 +48,6 @@ export default function ControlPanel({
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Map Layers</SidebarGroupLabel>
       <SidebarGroupContent className="space-y-3 p-2">
         <h3 className="text-sm font-medium text-muted-foreground">
           Species Sightings

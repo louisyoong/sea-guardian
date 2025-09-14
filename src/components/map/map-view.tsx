@@ -19,7 +19,7 @@ import { speciesInfo } from "@/lib/species";
 import type { OverlayState, Species } from "@/lib/types";
 import { Card, CardContent } from "../ui/card";
 
-const TOKYO_BAY_CENTER = { lat: 35.5, lng: 139.9 };
+const TOKYO_BAY_CENTER = { lat: 26.185, lng: 127.6 };
 
 // Load the real 3D map client-side only
 const Map3D = dynamic(() => import("./map3D"), { ssr: false });

@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
+import { useState } from "react";
 import {
   Sidebar,
   SidebarProvider,
@@ -9,15 +9,15 @@ import {
   SidebarHeader,
   SidebarFooter,
   SidebarSeparator,
-} from '@/components/ui/sidebar';
-import Header from '@/components/layout/header';
-import ControlPanel from '@/components/sidebar/control-panel';
-import AiAssistant from '@/components/sidebar/ai-assistant';
-import MapView from '@/components/map/map-view';
-import type { OverlayState } from '@/lib/types';
-import { Waves } from 'lucide-react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+} from "@/components/ui/sidebar";
+import Header from "@/components/layout/header";
+import ControlPanel from "@/components/sidebar/control-panel";
+import AiAssistant from "@/components/sidebar/ai-assistant";
+import MapView from "@/components/map/map-view";
+import type { OverlayState } from "@/lib/types";
+import { Waves } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 const initialOverlays: OverlayState = {
   whales: true,
@@ -31,22 +31,24 @@ export default function SeaGuardianApp() {
   const [overlays, setOverlays] = useState<OverlayState>(initialOverlays);
   const [is3D, setIs3D] = useState(true);
 
-  const toggle3D = () => setIs3D(prev => !prev);
+  const toggle3D = () => setIs3D((prev) => !prev);
 
   return (
     <SidebarProvider defaultOpen>
-      <Sidebar
-        collapsible="icon"
-        className="border-r border-sidebar-border"
-      >
-        <SidebarHeader className='p-0'>
+      <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+        <SidebarHeader className="p-0">
           <div className="flex h-14 items-center gap-2 p-4 lg:h-16">
-            <Button asChild variant="ghost" size="icon" className='text-primary'>
-                <Link href="/">
-                    <Waves size={24}/>
-                </Link>
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="text-primary"
+            >
+              <Link href="/">
+                <Waves size={24} />
+              </Link>
             </Button>
-            <h1 className="text-lg font-semibold text-primary">Sea Guardian</h1>
+            <h1 className="text-lg font-semibold text-primary">Sea Species</h1>
           </div>
         </SidebarHeader>
         <SidebarContent>

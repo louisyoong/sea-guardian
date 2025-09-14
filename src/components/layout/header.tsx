@@ -30,17 +30,6 @@ export default function Header({ is3D, onToggle3D }: HeaderProps) {
           <Orbit />
           <span className="sr-only">Toggle 3D View</span>
         </Button>
-
-        <Button variant="ghost" size="icon" asChild>
-          <a
-            href="https://github.com/firebase/genkit-plugins/tree/main/apps/sea-guardian-next"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Github />
-            <span className="sr-only">GitHub</span>
-          </a>
-        </Button>
       </div>
     </header>
   );

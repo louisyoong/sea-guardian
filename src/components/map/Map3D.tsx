@@ -1,7 +1,7 @@
 // components/map/Map3D.tsx
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { OverlayState, Species } from "@/lib/types";
 import { speciesInfo } from "@/lib/species";
 import {
@@ -43,10 +43,12 @@ export default function Map3D({
     nodes: HTMLElement[]; // appended overlay elements to cleanup
   } | null>(null);
 
+  const [ready, setReady] = useState(false);
+
   const effectiveCenter = useMemo(
     () => ({
-      lat: center?.lat ?? 35.5,
-      lng: center?.lng ?? 139.9,
+      lat: center?.lat ?? 26.185,
+      lng: center?.lng ?? 127.6,
       altitude: center?.altitude ?? 400,
     }),
     [center?.lat, center?.lng, center?.altitude]
@@ -82,6 +84,7 @@ export default function Map3D({
     let mounted = true;
 
     const init = async () => {
+      setReady(false);
       await ensureScript();
 
       const maps3d: any = await (window as any).google.maps.importLibrary(
@@ -94,7 +97,6 @@ export default function Map3D({
 
       const { Map3DElement, MapMode, PopoverElement } = maps3d;
 
-      // cleanup old map if hot reloading
       if (ctxRef.current?.map3d) {
         try {
           ctxRef.current.map3d.remove();
@@ -112,11 +114,17 @@ export default function Map3D({
 
       hostRef.current!.appendChild(map3d);
 
-      // one reusable popover for everything
+      // 👉 fly camera immediately to the desired place (no animation)
+      map3d.flyCameraTo({
+        end: { center: effectiveCenter, tilt, range, heading },
+        durationMillis: 0, // jump instantly
+      });
+
       const popover = new PopoverElement({ open: false });
       map3d.append(popover);
 
       ctxRef.current = { map3d, maps3d, markerLib, popover, nodes: [] };
+      setReady(true);
     };
 
     init();
@@ -129,6 +137,7 @@ export default function Map3D({
         } catch {}
         ctxRef.current = null;
       }
+      setReady(false);
     };
   }, [
     effectiveCenter.lat,
@@ -138,6 +147,24 @@ export default function Map3D({
     tilt,
     range,
     mode,
+  ]);
+
+  // 👉 (Optional) If center prop changes later, update camera (smooth)
+  useEffect(() => {
+    const ctx = ctxRef.current;
+    if (!ready || !ctx?.map3d) return;
+    ctx.map3d.flyCameraTo({
+      end: { center: effectiveCenter, tilt, range, heading },
+      durationMillis: 600, // make it 0 for an instant jump
+    });
+  }, [
+    ready,
+    effectiveCenter.lat,
+    effectiveCenter.lng,
+    effectiveCenter.altitude,
+    tilt,
+    range,
+    heading,
   ]);
 
   // Helpers
@@ -159,7 +186,6 @@ export default function Map3D({
     return { lat: c.lat(), lng: c.lng(), altitude: 100 };
   }
 
-  /** Build a single-<svg> template rendering the species badge as SVG */
   function makeSpeciesSvgTemplate(
     speciesKey: Species,
     size = 44
@@ -167,7 +193,6 @@ export default function Map3D({
     const info = speciesInfo[speciesKey];
     const bg = info?.color ?? "#6b7280";
 
-    // simple silhouette paths (64x64 viewBox)
     const animalPathByKey: Record<string, string> = {
       whales:
         "M6 37c0-5 6-9 15-9 1 0 2 0 3 0 2-4 7-7 13-8 4-1 9-1 12 1 2 1 4 2 5 4 1 2 2 4 2 6 0 7-6 12-15 14-7 2-16 3-24 2-7-1-11-4-11-10Zm39-14c-2 0-4 1-4 3s2 3 4 3 4-1 4-3-2-3-4-3Zm-31 6c-4 1-6 3-6 6 0 3 2 5 6 6 4 1 11 1 17 0 7-2 12-5 13-9 0-2 0-4-2-6-3-2-10-1-15 1-2 1-4 2-5 4h-4c-1 0-3 0-4 0Z",
@@ -184,7 +209,7 @@ export default function Map3D({
     svg.setAttribute("width", String(size));
     svg.setAttribute("height", String(size));
     svg.setAttribute("viewBox", "0 0 64 64");
-    (svg.style as any).pointerEvents = "none"; // visual only (clicks go to hotspot)
+    (svg.style as any).pointerEvents = "none";
 
     const circle = document.createElementNS(svgNS, "circle");
     circle.setAttribute("cx", "32");
@@ -204,7 +229,6 @@ export default function Map3D({
     return tpl;
   }
 
-  /** White popover content (no stroke) */
   function openSharedPopover(opts: {
     anchor: { lat: number; lng: number; altitude?: number } | HTMLElement;
     title: string;
@@ -219,24 +243,21 @@ export default function Map3D({
 
     popover.innerHTML = "";
 
-    // container
     const wrap = document.createElement("div");
+    // (Your current styles kept as-is)
     wrap.style.background = "#141414";
-    wrap.style.color = "white";
-    wrap.style.border = "none"; // ⬅️ no border/stroke
-    wrap.style.borderRadius = "6px";
-    wrap.style.padding = "5px";
+    wrap.style.color = "#fff";
+    wrap.style.border = "none";
+    wrap.style.borderRadius = "2px";
+    wrap.style.padding = "1px";
     wrap.style.fontSize = "13px";
-    wrap.style.boxShadow = "0 2px 6px rgba(0,0,0,0.25)"; // subtle shadow only
 
-    // title
     const header = document.createElement("div");
     header.style.fontWeight = "600";
-    header.style.marginBottom = "4px";
+    header.style.marginBottom = "6px";
     header.textContent = opts.title;
     wrap.appendChild(header);
 
-    // lat/lon lines
     if (opts.lat !== undefined && opts.lng !== undefined) {
       const latLine = document.createElement("div");
       latLine.textContent = `lat: ${opts.lat.toFixed(5)}`;
@@ -247,14 +268,23 @@ export default function Map3D({
       wrap.appendChild(lonLine);
     }
 
+    if (opts.lines?.length) {
+      for (const s of opts.lines) {
+        const line = document.createElement("div");
+        line.textContent = s;
+        wrap.appendChild(line);
+      }
+    }
+
     popover.append(wrap);
     (popover as any).positionAnchor = opts.anchor;
     (popover as any).altitudeMode = AltitudeMode.RELATIVE_TO_GROUND;
     popover.open = true;
   }
 
-  // Draw overlays: species (SVG + invisible hotspot), zones, routes
   useEffect(() => {
+    if (!ready) return;
+
     const ctx = ctxRef.current;
     if (!ctx?.map3d) return;
 
@@ -270,7 +300,6 @@ export default function Map3D({
 
     clearNodes();
 
-    // 1) Species: keep SVG icon (visual) + add invisible interactive hotspot for clicks
     const visibleSpecies = speciesSightings.features.filter(
       (f) => overlays[f.properties.species as Species]
     );
@@ -280,22 +309,20 @@ export default function Map3D({
       const sKey = f.properties.species as Species;
       const { name } = speciesInfo[sKey];
 
-      // A) Visible SVG icon marker (non-interactive)
-      const svgTpl = makeSpeciesSvgTemplate(sKey, 44); // one <svg> root inside <template>
+      const svgTpl = makeSpeciesSvgTemplate(sKey, 44);
       const svgMarker = new Marker3DElement({
         position: { lat, lng, altitude: 40 },
         altitudeMode: AltitudeMode.RELATIVE_TO_GROUND,
       });
-      svgMarker.append(svgTpl); // allowed: template with SVG root
+      svgMarker.append(svgTpl);
       map3d.append(svgMarker);
       ctx.nodes.push(svgMarker);
 
-      // B) Invisible clickable hotspot (interactive) at same position
       const pin = new PinElement({
-        background: "rgba(255, 255, 255, 0)", // transparent
+        background: "rgba(247, 247, 247, 0)",
         borderColor: "rgba(255, 255, 255, 0)",
-        glyph: "", // no glyph
-        scale: 1.2, // keep a decent click target size
+        glyph: "",
+        scale: 1.2,
       });
 
       const hotspot = new Marker3DInteractiveElement({
@@ -303,7 +330,7 @@ export default function Map3D({
         altitudeMode: AltitudeMode.RELATIVE_TO_GROUND,
       });
       hotspot.style.pointerEvents = "auto";
-      hotspot.append(pin); // default slot requires PinElement
+      hotspot.append(pin);
       hotspot.addEventListener("gmp-click", () => {
         openSharedPopover({
           anchor: hotspot,
@@ -317,7 +344,6 @@ export default function Map3D({
       ctx.nodes.push(hotspot);
     }
 
-    // 2) Protected Zones — interactive polygon, click → popover at centroid
     if (overlays.protectedZones) {
       for (const feature of protectedZones.features) {
         const ring = feature.geometry.coordinates[0] as number[][];
@@ -325,7 +351,7 @@ export default function Map3D({
         const center = avgBoundsCenter(coords);
 
         const poly = new Polygon3DInteractiveElement({
-          strokeColor: "#fff",
+          strokeColor: "#22c55e",
           strokeWidth: 8,
           fillColor: "#22c55e66",
           drawsOccludedSegments: false,
@@ -346,7 +372,6 @@ export default function Map3D({
       }
     }
 
-    // 3) Observation Routes — interactive polyline, click → popover at route center
     if (overlays.observationRoutes) {
       for (const feature of observationRoutes.features as Array<{
         geometry: { coordinates: number[][] };
@@ -386,12 +411,11 @@ export default function Map3D({
       }
     }
 
-    // teardown
     return () => {
       clearNodes();
       if (ctx.popover) ctx.popover.open = false;
     };
-  }, [overlays]);
+  }, [ready, overlays]);
 
   return (
     <div
