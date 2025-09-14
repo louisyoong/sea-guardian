@@ -34,17 +34,13 @@ export default function Map3D({
   style,
 }: Map3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+
   const ctxRef = useRef<{
     map3d: any;
     maps3d: any;
     markerLib: any;
-    support: {
-      hasMarkerCtor: boolean;
-      hasPolylineCtor: boolean;
-      hasPolygonCtor: boolean;
-      hasAltitudeEnum: boolean;
-      hasPinElement: boolean;
-    };
+    popover: any | null; // one shared popover
+    nodes: HTMLElement[]; // appended overlay elements to cleanup
   } | null>(null);
 
   const effectiveCenter = useMemo(
@@ -56,6 +52,7 @@ export default function Map3D({
     [center?.lat, center?.lng, center?.altitude]
   );
 
+  // Load JS API + create the Map3DElement and one shared Popover
   useEffect(() => {
     if (!hostRef.current) return;
     const API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -95,8 +92,9 @@ export default function Map3D({
       );
       if (!mounted) return;
 
-      const { Map3DElement, MapMode } = maps3d;
+      const { Map3DElement, MapMode, PopoverElement } = maps3d;
 
+      // cleanup old map if hot reloading
       if (ctxRef.current?.map3d) {
         try {
           ctxRef.current.map3d.remove();
@@ -114,16 +112,11 @@ export default function Map3D({
 
       hostRef.current!.appendChild(map3d);
 
-      const support = {
-        hasMarkerCtor: !!maps3d?.Marker3DElement,
-        hasPolylineCtor: !!maps3d?.Polyline3DElement,
-        hasPolygonCtor: !!maps3d?.Polygon3DElement,
-        hasAltitudeEnum: !!maps3d?.AltitudeMode,
-        hasPinElement: !!markerLib?.PinElement,
-      };
-      console.log("[maps3d] support:", support);
+      // one reusable popover for everything
+      const popover = new PopoverElement({ open: false });
+      map3d.append(popover);
 
-      ctxRef.current = { map3d, maps3d, markerLib, support };
+      ctxRef.current = { map3d, maps3d, markerLib, popover, nodes: [] };
     };
 
     init();
@@ -147,28 +140,52 @@ export default function Map3D({
     mode,
   ]);
 
-  // --- NEW: animal SVG badge (colored circle + white silhouette) ---
-  function makeSpeciesGraphic(speciesKey: Species, size = 40) {
+  // Helpers
+  function clearNodes() {
+    const ctx = ctxRef.current;
+    if (!ctx) return;
+    for (const n of ctx.nodes) {
+      try {
+        n.remove();
+      } catch {}
+    }
+    ctx.nodes = [];
+  }
+
+  function avgBoundsCenter(points: Array<{ lat: number; lng: number }>) {
+    const bounds = new (window as any).google.maps.LatLngBounds();
+    points.forEach((p) => bounds.extend(p));
+    const c = bounds.getCenter();
+    return { lat: c.lat(), lng: c.lng(), altitude: 100 };
+  }
+
+  /** Build a single-<svg> template rendering the species badge as SVG */
+  function makeSpeciesSvgTemplate(
+    speciesKey: Species,
+    size = 44
+  ): HTMLTemplateElement {
     const info = speciesInfo[speciesKey];
     const bg = info?.color ?? "#6b7280";
 
-    // SVG paths (64x64 viewBox) — simplified silhouettes
+    // simple silhouette paths (64x64 viewBox)
     const animalPathByKey: Record<string, string> = {
       whales:
         "M6 37c0-5 6-9 15-9 1 0 2 0 3 0 2-4 7-7 13-8 4-1 9-1 12 1 2 1 4 2 5 4 1 2 2 4 2 6 0 7-6 12-15 14-7 2-16 3-24 2-7-1-11-4-11-10Zm39-14c-2 0-4 1-4 3s2 3 4 3 4-1 4-3-2-3-4-3Zm-31 6c-4 1-6 3-6 6 0 3 2 5 6 6 4 1 11 1 17 0 7-2 12-5 13-9 0-2 0-4-2-6-3-2-10-1-15 1-2 1-4 2-5 4h-4c-1 0-3 0-4 0Z",
       turtles:
-        "M32 16c-9 0-16 7-16 16s7 16 16 16 16-7 16-16-7-16-16-16Zm0 6c6 0 10 5 10 10s-4 10-10 10-10-5-10-10 4-10 10-10Z M32 10c2 0 4 2 4 4v3h-8v-3c0-2 2-4 4-4Z M32 54c-2 0-4-2-4-4v-3h8v3c0 2-2 4-4 4Z M9 30c2-3 6-4 9-2l2 1-1 3c-1 3-3 5-6 6l-3 1-2-3c-1-2 0-4 1-6Z M55 30c-2-3-6-4-9-2l-2 1 1 3c1 3 3 5 6 6l3 1 2-3c1-2 0-4-1-6Z",
+        "M32 16c-9 0-16 7-16 16s7 16 16 16 16-7 16-16-7-16-16-16Zm0 6c6 0 10 5 10 10s-4 10-10 10-10-5-10-10 4-10 10-10Z M32 10c2 0 4 2 4 4v3h-8v-3c0-2 2-4 4-4Z M32 54c-2 0-4-2-4-4v-3h8v3c0 2-2 4-4 4Z M9 30c2-3 6-4 9-2l-2 1 1 3c-1 3-3 5-6 6l-3 1-2-3c-1-2 0-4 1-6Z M55 30c-2-3-6-4-9-2l-2 1 1 3c1 3 3 5 6 6l3 1 2-3c1-2 0-4-1-6Z",
       dolphins:
         "M10 37c2-8 12-15 23-16 4-6 11-9 18-8l3 1-3 3c-2 2-4 4-5 6 5 2 9 6 9 11 0 1-1 2-2 2-3 0-6-1-9-3-4 7-12 12-22 12-6 0-10-3-12-8Z M30 20c-1 2-1 4 1 5 2 0 4-2 5-4-2-1-4-1-6-1Z M18 43c2 2 4 3 7 3-3 3-7 4-11 3-1-1-1-2 0-3l4-3Z",
     };
 
     const svgNS = "http://www.w3.org/2000/svg";
+    const tpl = document.createElement("template");
+
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("width", String(size));
     svg.setAttribute("height", String(size));
     svg.setAttribute("viewBox", "0 0 64 64");
+    (svg.style as any).pointerEvents = "none"; // visual only (clicks go to hotspot)
 
-    // background badge
     const circle = document.createElementNS(svgNS, "circle");
     circle.setAttribute("cx", "32");
     circle.setAttribute("cy", "32");
@@ -178,184 +195,203 @@ export default function Map3D({
     circle.setAttribute("stroke-width", "4");
     svg.appendChild(circle);
 
-    // animal silhouette (white)
     const path = document.createElementNS(svgNS, "path");
     path.setAttribute("d", animalPathByKey[speciesKey] ?? "");
     path.setAttribute("fill", "white");
     svg.appendChild(path);
 
-    const tpl = document.createElement("template");
     tpl.content.append(svg);
     return tpl;
   }
 
-  function makeMarker(
-    pos: { lat: number; lng: number; altitude?: number },
-    contentNode?: Node
-  ) {
-    const maps3d = ctxRef.current?.maps3d;
-    if (!maps3d) return null;
+  /** White popover content (no stroke) */
+  function openSharedPopover(opts: {
+    anchor: { lat: number; lng: number; altitude?: number } | HTMLElement;
+    title: string;
+    lat?: number;
+    lng?: number;
+    lines?: string[];
+  }) {
+    const ctx = ctxRef.current;
+    if (!ctx?.popover || !ctx.maps3d) return;
+    const { popover, maps3d } = ctx;
+    const { AltitudeMode } = maps3d;
 
-    const { Marker3DElement, AltitudeMode } = maps3d;
+    popover.innerHTML = "";
 
-    if (Marker3DElement) {
-      try {
-        const props: any = { position: pos };
-        if (AltitudeMode) props.altitudeMode = AltitudeMode.RELATIVE_TO_GROUND;
-        const marker = new Marker3DElement(props);
-        if (contentNode) marker.append(contentNode);
-        return marker;
-      } catch (e) {
-        console.warn("Marker3DElement ctor failed, trying custom element:", e);
-      }
+    // container
+    const wrap = document.createElement("div");
+    wrap.style.background = "#141414";
+    wrap.style.color = "white";
+    wrap.style.border = "none"; // ⬅️ no border/stroke
+    wrap.style.borderRadius = "6px";
+    wrap.style.padding = "5px";
+    wrap.style.fontSize = "13px";
+    wrap.style.boxShadow = "0 2px 6px rgba(0,0,0,0.25)"; // subtle shadow only
+
+    // title
+    const header = document.createElement("div");
+    header.style.fontWeight = "600";
+    header.style.marginBottom = "4px";
+    header.textContent = opts.title;
+    wrap.appendChild(header);
+
+    // lat/lon lines
+    if (opts.lat !== undefined && opts.lng !== undefined) {
+      const latLine = document.createElement("div");
+      latLine.textContent = `lat: ${opts.lat.toFixed(5)}`;
+      wrap.appendChild(latLine);
+
+      const lonLine = document.createElement("div");
+      lonLine.textContent = `lon: ${opts.lng.toFixed(5)}`;
+      wrap.appendChild(lonLine);
     }
 
-    // Fallback custom element
-    try {
-      const el: any = document.createElement("gmp-marker-3d");
-      el.position = pos;
-      if (contentNode) el.append(contentNode);
-      return el;
-    } catch (e) {
-      console.error("Failed to create 3D marker element", e);
-      return null;
-    }
+    popover.append(wrap);
+    (popover as any).positionAnchor = opts.anchor;
+    (popover as any).altitudeMode = AltitudeMode.RELATIVE_TO_GROUND;
+    popover.open = true;
   }
 
-  function makePolyline(
-    path: Array<{ lat: number; lng: number; altitude?: number }>,
-    style: any = {}
-  ) {
-    const maps3d = ctxRef.current?.maps3d;
-    if (!maps3d) return null;
-    const { Polyline3DElement } = maps3d;
-
-    if (Polyline3DElement) {
-      try {
-        // NOTE: some tenants require `coordinates` instead of `path`.
-        // We keep fallbacks below where we create routes properly.
-        return new Polyline3DElement({ path, ...style });
-      } catch (e) {
-        console.warn(
-          "Polyline3DElement ctor failed, trying custom element:",
-          e
-        );
-      }
-    }
-    try {
-      const el: any = document.createElement("gmp-polyline-3d");
-      el.path = path;
-      Object.assign(el, style);
-      return el;
-    } catch (e) {
-      console.error("Failed to create polyline 3D element", e);
-      return null;
-    }
-  }
-
-  function makePolygon(
-    ringPath: Array<{ lat: number; lng: number; altitude?: number }>,
-    style: any = {}
-  ) {
-    const maps3d = ctxRef.current?.maps3d;
-    if (!maps3d) return null;
-    const { Polygon3DElement } = maps3d;
-
-    // We no longer rely on `paths/rings/path` since your tenant prefers outerCoordinates;
-    // this helper remains for completeness but isn't used for protected zones below.
-    if (!Polygon3DElement) return null;
-    try {
-      const poly = new Polygon3DElement({
-        ...style,
-      });
-      return poly;
-    } catch {
-      return null;
-    }
-  }
-
-  // Draw overlays
+  // Draw overlays: species (SVG + invisible hotspot), zones, routes
   useEffect(() => {
     const ctx = ctxRef.current;
-    if (!ctx?.map3d || !ctx.maps3d) return;
+    if (!ctx?.map3d) return;
 
-    const { map3d } = ctx;
-    const nodes: any[] = [];
+    const { map3d, maps3d, markerLib } = ctx;
+    const {
+      Marker3DElement,
+      Marker3DInteractiveElement,
+      Polyline3DInteractiveElement,
+      Polygon3DInteractiveElement,
+      AltitudeMode,
+    } = maps3d;
+    const { PinElement } = markerLib;
 
-    // 1) Species markers with animal SVGs
+    clearNodes();
+
+    // 1) Species: keep SVG icon (visual) + add invisible interactive hotspot for clicks
     const visibleSpecies = speciesSightings.features.filter(
       (f) => overlays[f.properties.species as Species]
     );
+
     for (const f of visibleSpecies) {
       const [lng, lat] = f.geometry.coordinates as [number, number];
       const sKey = f.properties.species as Species;
+      const { name } = speciesInfo[sKey];
 
-      // ⬇️ Use animal SVG badge instead of PinElement
-      const svgBadge = makeSpeciesGraphic(sKey, 44); // size in px
-      const marker = makeMarker({ lat, lng, altitude: 50 }, svgBadge as any);
-      if (marker) {
-        map3d.append(marker);
-        nodes.push(marker);
-      }
+      // A) Visible SVG icon marker (non-interactive)
+      const svgTpl = makeSpeciesSvgTemplate(sKey, 44); // one <svg> root inside <template>
+      const svgMarker = new Marker3DElement({
+        position: { lat, lng, altitude: 40 },
+        altitudeMode: AltitudeMode.RELATIVE_TO_GROUND,
+      });
+      svgMarker.append(svgTpl); // allowed: template with SVG root
+      map3d.append(svgMarker);
+      ctx.nodes.push(svgMarker);
+
+      // B) Invisible clickable hotspot (interactive) at same position
+      const pin = new PinElement({
+        background: "rgba(255, 255, 255, 0)", // transparent
+        borderColor: "rgba(255, 255, 255, 0)",
+        glyph: "", // no glyph
+        scale: 1.2, // keep a decent click target size
+      });
+
+      const hotspot = new Marker3DInteractiveElement({
+        position: { lat, lng, altitude: 40 },
+        altitudeMode: AltitudeMode.RELATIVE_TO_GROUND,
+      });
+      hotspot.style.pointerEvents = "auto";
+      hotspot.append(pin); // default slot requires PinElement
+      hotspot.addEventListener("gmp-click", () => {
+        openSharedPopover({
+          anchor: hotspot,
+          title: name,
+          lat,
+          lng,
+        });
+      });
+
+      map3d.append(hotspot);
+      ctx.nodes.push(hotspot);
     }
 
-    // 2) Protected zones — 3D API wants outerCoordinates + strokeWidth
+    // 2) Protected Zones — interactive polygon, click → popover at centroid
     if (overlays.protectedZones) {
-      const { Polygon3DElement } = ctx.maps3d || {};
       for (const feature of protectedZones.features) {
         const ring = feature.geometry.coordinates[0] as number[][];
-        const outer = ring.map(([lng, lat]) => ({ lat, lng }));
+        const coords = ring.map(([lng, lat]) => ({ lat, lng }));
+        const center = avgBoundsCenter(coords);
 
-        if (Polygon3DElement) {
-          const poly = new Polygon3DElement({
-            strokeColor: "#22c55e",
-            strokeWidth: 8,
-            fillColor: "#22c55e66",
-            drawsOccludedSegments: false,
+        const poly = new Polygon3DInteractiveElement({
+          strokeColor: "#fff",
+          strokeWidth: 8,
+          fillColor: "#22c55e66",
+          drawsOccludedSegments: false,
+        });
+        (poly as any).outerCoordinates = coords;
+
+        poly.addEventListener("gmp-click", () => {
+          openSharedPopover({
+            anchor: center,
+            title: "Protected Zone",
+            lat: center.lat,
+            lng: center.lng,
           });
-          // Must set AFTER construction:
-          poly.outerCoordinates = outer;
-          map3d.append(poly);
-          nodes.push(poly);
-        }
+        });
+
+        map3d.append(poly);
+        ctx.nodes.push(poly);
       }
     }
 
-    // 3) Observation routes — 3D API prefers `coordinates`
+    // 3) Observation Routes — interactive polyline, click → popover at route center
     if (overlays.observationRoutes) {
-      const { Polyline3DElement, AltitudeMode } = ctx.maps3d || {};
       for (const feature of observationRoutes.features as Array<{
         geometry: { coordinates: number[][] };
+        properties?: Record<string, any>;
       }>) {
         const coords = feature.geometry.coordinates.map(([lng, lat]) => ({
           lat,
           lng,
         }));
-        if (Polyline3DElement) {
-          const line = new Polyline3DElement({
-            coordinates: coords,
-            strokeColor: "#3b82f6",
-            strokeWidth: 6,
-            outerColor: "white",
-            outerWidth: 0.4,
-            ...(AltitudeMode
-              ? { altitudeMode: AltitudeMode.RELATIVE_TO_GROUND }
-              : {}),
+        const center = avgBoundsCenter(coords);
+
+        const line = new Polyline3DInteractiveElement({
+          coordinates: coords,
+          strokeColor: "#3b82f6",
+          strokeWidth: 6,
+          outerColor: "white",
+          outerWidth: 0.4,
+          altitudeMode: AltitudeMode.RELATIVE_TO_GROUND,
+        });
+
+        line.addEventListener("gmp-click", () => {
+          openSharedPopover({
+            anchor: center,
+            title: "Observation Route",
+            lat: center.lat,
+            lng: center.lng,
+            lines: [
+              feature.properties?.name
+                ? String(feature.properties.name)
+                : `Path length: ${coords.length} pts`,
+            ],
           });
-          map3d.append(line);
-          nodes.push(line);
-        }
+        });
+
+        map3d.append(line);
+        ctx.nodes.push(line);
       }
     }
 
+    // teardown
     return () => {
-      for (const n of nodes) {
-        try {
-          n.remove();
-        } catch {}
-      }
+      clearNodes();
+      if (ctx.popover) ctx.popover.open = false;
     };
-  }, [JSON.stringify(overlays)]);
+  }, [overlays]);
 
   return (
     <div

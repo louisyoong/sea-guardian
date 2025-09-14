@@ -1,4 +1,3 @@
-// components/map/map-view.tsx
 "use client";
 
 import React from "react";
@@ -7,6 +6,7 @@ import {
   APIProvider,
   Map,
   AdvancedMarker,
+  useAdvancedMarkerRef,
   useMap,
   useMapsLibrary,
 } from "@vis.gl/react-google-maps";
@@ -22,22 +22,33 @@ import { Card, CardContent } from "../ui/card";
 const TOKYO_BAY_CENTER = { lat: 35.5, lng: 139.9 };
 
 // Load the real 3D map client-side only
-const Map3D = dynamic(() => import("./Map3D"), { ssr: false });
+const Map3D = dynamic(() => import("./map3D"), { ssr: false });
 
-/** Species marker UI */
-const SpeciesMarker = ({ species }: { species: Species }) => {
+const SpeciesMarker = ({
+  species,
+  onMouseEnter,
+  onMouseLeave,
+  onClick,
+}: {
+  species: Species;
+  onMouseEnter?: React.MouseEventHandler<HTMLDivElement>;
+  onMouseLeave?: React.MouseEventHandler<HTMLDivElement>;
+  onClick?: React.MouseEventHandler<HTMLDivElement>;
+}) => {
   const { icon: Icon, color } = speciesInfo[species];
   return (
     <div
-      className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-background shadow-md"
-      style={{ backgroundColor: color, borderColor: "white" }}
+      className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white shadow-md cursor-pointer"
+      style={{ backgroundColor: color }}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onClick={onClick}
     >
-      <Icon className="h-5 w-5 text-white" />
+      <Icon className="h-7 w-7 text-white" />
     </div>
   );
 };
 
-/** Track the current 2D map center and report it up */
 function CenterTracker({
   onChange,
 }: {
@@ -48,7 +59,6 @@ function CenterTracker({
   React.useEffect(() => {
     if (!map) return;
 
-    // push current center immediately
     const c = map.getCenter();
     if (c) onChange({ lat: c.lat(), lng: c.lng() });
 
@@ -65,7 +75,114 @@ function CenterTracker({
   return null;
 }
 
-/** Polygons & polylines for 2D mode only */
+function usePixelPosition(lat: number, lng: number) {
+  const map = useMap();
+  const [pos, setPos] = React.useState<{ x: number; y: number } | null>(null);
+
+  React.useEffect(() => {
+    if (!map || lat == null || lng == null) return;
+
+    const proj = map.getProjection?.();
+    const bounds = map.getBounds();
+    if (!proj || !bounds) return;
+
+    const topRight = proj.fromLatLngToPoint(bounds.getNorthEast());
+    const bottomLeft = proj.fromLatLngToPoint(bounds.getSouthWest());
+    const scale = Math.pow(2, map.getZoom() ?? 0);
+    const worldPoint = proj.fromLatLngToPoint(new google.maps.LatLng(lat, lng));
+    if (!topRight || !bottomLeft || !worldPoint) return;
+
+    const x = (worldPoint.x - bottomLeft.x) * scale;
+    const y = (worldPoint.y - topRight.y) * scale;
+
+    setPos({ x, y });
+  }, [map, lat, lng]);
+
+  return pos;
+}
+
+const FloatingTooltip = ({
+  lat,
+  lng,
+  children,
+}: {
+  lat: number;
+  lng: number;
+  children: React.ReactNode;
+}) => {
+  const pos = usePixelPosition(lat, lng);
+
+  if (!pos) return null;
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: pos.x,
+        top: pos.y,
+        transform: "translate(-50%, -160%)",
+        zIndex: 1000,
+        pointerEvents: "none",
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+// A dedicated component for a species marker with tooltip
+const SpeciesMarkerWithTooltip = ({
+  feature,
+  setHovered,
+}: {
+  feature: any;
+  setHovered: React.Dispatch<
+    React.SetStateAction<{
+      title: string;
+      subtitle?: string;
+      lat: number;
+      lng: number;
+    } | null>
+  >;
+}) => {
+  const [markerRef, marker] = useAdvancedMarkerRef();
+
+  const lat = feature.geometry.coordinates[1];
+  const lng = feature.geometry.coordinates[0];
+  const sp = feature.properties.species as Species;
+  const { name } = speciesInfo[sp];
+
+  const subtitle =
+    feature.properties?.notes ??
+    (feature.properties?.count
+      ? `Count: ${feature.properties.count}`
+      : undefined);
+
+  // attach hover listeners
+  React.useEffect(() => {
+    if (!marker) return;
+    const el = marker.content as HTMLElement | null;
+    if (!el) return;
+
+    const onEnter = () => setHovered({ title: name, subtitle, lat, lng });
+    const onLeave = () => setHovered(null);
+
+    el.addEventListener("mouseenter", onEnter);
+    el.addEventListener("mouseleave", onLeave);
+
+    return () => {
+      el.removeEventListener("mouseenter", onEnter);
+      el.removeEventListener("mouseleave", onLeave);
+    };
+  }, [marker, name, subtitle, lat, lng, setHovered]);
+
+  return (
+    <AdvancedMarker position={{ lat, lng }} ref={markerRef}>
+      <SpeciesMarker species={sp} />
+    </AdvancedMarker>
+  );
+};
+
 const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
   const map = useMap();
   const mapsLib = useMapsLibrary("maps");
@@ -74,14 +191,27 @@ const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
     (f) => overlays[f.properties.species as Species]
   );
 
+  const [hovered, setHovered] = React.useState<{
+    title: string;
+    subtitle?: string;
+    lat: number;
+    lng: number;
+  } | null>(null);
+
+  const fmt = (n: number) => n.toFixed(5);
+
+  // ✅ Zones & Routes hover
   React.useEffect(() => {
     if (!map || !mapsLib) return;
 
-    const activePolygons: google.maps.Polygon[] = [];
+    const polys: google.maps.Polygon[] = [];
+    const lines: google.maps.Polyline[] = [];
+
     if (overlays.protectedZones) {
       protectedZones.features.forEach((feature) => {
         const ring = feature.geometry.coordinates[0] as number[][];
         const paths = ring.map(([lng, lat]) => ({ lat, lng }));
+
         const polygon = new mapsLib.Polygon({
           paths,
           strokeColor: "hsl(var(--accent))",
@@ -91,75 +221,118 @@ const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
           fillOpacity: 0.35,
           map,
         });
-        activePolygons.push(polygon);
+
+        const bounds = new google.maps.LatLngBounds();
+        paths.forEach((p) => bounds.extend(p));
+        const center = bounds.getCenter();
+
+        polygon.addListener("mouseover", () => {
+          setHovered({
+            title: "Protected Zone",
+            subtitle: feature.properties?.name ?? "Unnamed Zone",
+            lat: center.lat(),
+            lng: center.lng(),
+          });
+        });
+        polygon.addListener("mouseout", () => setHovered(null));
+
+        polys.push(polygon);
       });
     }
 
-    const activePolylines: google.maps.Polyline[] = [];
     if (overlays.observationRoutes) {
-      observationRoutes.features.forEach(
-        (feature: { geometry: { coordinates: number[][] } }) => {
-          const path = feature.geometry.coordinates.map(([lng, lat]) => ({
-            lat,
-            lng,
-          }));
-          const polyline = new mapsLib.Polyline({
-            path,
-            strokeColor: "hsl(var(--primary))",
-            strokeOpacity: 0.8,
-            strokeWeight: 3,
-            icons: [
-              {
-                icon: {
-                  path: "M -1,0 1,0",
-                  strokeOpacity: 1,
-                  scale: 3,
-                  strokeColor: "white",
-                },
-                offset: "0",
-                repeat: "20px",
+      observationRoutes.features.forEach((feature) => {
+        const path = feature.geometry.coordinates.map(([lng, lat]) => ({
+          lat,
+          lng,
+        }));
+
+        const polyline = new mapsLib.Polyline({
+          path,
+          strokeColor: "hsl(var(--primary))",
+          strokeOpacity: 0.8,
+          strokeWeight: 3,
+          icons: [
+            {
+              icon: {
+                path: "M -1,0 1,0",
+                strokeOpacity: 1,
+                scale: 3,
+                strokeColor: "white",
               },
-            ],
-            map,
+              offset: "0",
+              repeat: "20px",
+            },
+          ],
+          map,
+        });
+
+        const bounds = new google.maps.LatLngBounds();
+        path.forEach((p) => bounds.extend(p));
+        const center = bounds.getCenter();
+
+        polyline.addListener("mouseover", () => {
+          setHovered({
+            title: "Observation Route",
+            subtitle: `Route with ${path.length} points`,
+            lat: center.lat(),
+            lng: center.lng(),
           });
-          activePolylines.push(polyline);
-        }
-      );
+        });
+        polyline.addListener("mouseout", () => setHovered(null));
+
+        lines.push(polyline);
+      });
     }
 
     return () => {
-      activePolygons.forEach((p) => p.setMap(null));
-      activePolylines.forEach((p) => p.setMap(null));
+      polys.forEach((p) => p.setMap(null));
+      lines.forEach((l) => l.setMap(null));
     };
-  }, [map, mapsLib, overlays.protectedZones, overlays.observationRoutes]);
+  }, [map, mapsLib, overlays]);
 
   return (
     <>
+      {/* Species Markers */}
       {visibleSpecies.map((feature, idx) => (
-        <AdvancedMarker
+        <SpeciesMarkerWithTooltip
           key={idx}
-          position={{
-            lat: feature.geometry.coordinates[1],
-            lng: feature.geometry.coordinates[0],
-          }}
-        >
-          <SpeciesMarker species={feature.properties.species as Species} />
-        </AdvancedMarker>
+          feature={feature}
+          setHovered={setHovered}
+        />
       ))}
+
+      {/* Shared Floating Tooltip */}
+      {hovered && (
+        <FloatingTooltip lat={hovered.lat} lng={hovered.lng}>
+          <div className="bg-[#141414] text-white rounded shadow-md p-4 text-xs min-w-[200px]">
+            <div className="font-semibold text-sm">{hovered.title}</div>
+            {hovered.subtitle && (
+              <div className="text-muted-foreground mt-1">
+                {hovered.subtitle}
+              </div>
+            )}
+            <div className="mt-1 font-mono">
+              lat: {fmt(hovered.lat)}
+              <br />
+              lng: {fmt(hovered.lng)}
+            </div>
+          </div>
+        </FloatingTooltip>
+      )}
     </>
   );
 };
 
 type MapViewProps = {
   overlays: OverlayState;
-  is3D: boolean; // when true, render the REAL 3D map (maps3d)
+  is3D: boolean;
 };
 
 export default function MapView({ overlays, is3D }: MapViewProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const mapId = process.env.NEXT_PUBLIC_MAP_ID;
 
-  // state that mirrors the live 2D center; used when switching to 3D
   const [liveCenter, setLiveCenter] = React.useState<{
     lat: number;
     lng: number;
@@ -183,9 +356,7 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
     );
   }
 
-  // --- TRUE 3D MODE (Photorealistic 3D) ---
   if (is3D) {
-    // Map3D uses the SAME center as 2D (with a default altitude applied inside Map3D)
     return (
       <div className="h-full w-full">
         <Map3D
@@ -194,13 +365,12 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
           heading={25}
           range={1200}
           mode="HYBRID"
-          overlays={overlays} // ✅ required
+          overlays={overlays}
         />
       </div>
     );
   }
 
-  // --- 2D MODE (Vector) — shows your polygons/lines/markers ---
   if (!mapId) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-muted">
@@ -210,9 +380,9 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
               Map ID Missing (2D mode)
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              To use 2D Vector maps with overlays, set{" "}
-              <code>NEXT_PUBLIC_MAP_ID</code>. Ensure it’s a Vector style with
-              3D buildings enabled.
+              Set <code>NEXT_PUBLIC_MAP_ID</code> in your{" "}
+              <code>.env.local</code>. Ensure it’s a vector style with 3D
+              buildings enabled.
             </p>
           </CardContent>
         </Card>
@@ -222,20 +392,21 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
 
   return (
     <APIProvider apiKey={apiKey}>
-      <Map
-        defaultCenter={TOKYO_BAY_CENTER}
-        defaultZoom={11}
-        mapId={mapId}
-        tilt={0}
-        heading={0}
-        gestureHandling="greedy"
-        disableDefaultUI
-        className="h-full w-full"
-      >
-        {/* keep live center synced from the 2D map */}
-        <CenterTracker onChange={setLiveCenter} />
-        <MapFeatures overlays={overlays} />
-      </Map>
+      <div className="relative h-full w-full">
+        <Map
+          defaultCenter={TOKYO_BAY_CENTER}
+          defaultZoom={11}
+          mapId={mapId}
+          tilt={0}
+          heading={0}
+          gestureHandling="greedy"
+          disableDefaultUI
+          className="h-full w-full"
+        >
+          <CenterTracker onChange={setLiveCenter} />
+          <MapFeatures overlays={overlays} />
+        </Map>
+      </div>
     </APIProvider>
   );
 }
