@@ -1,15 +1,15 @@
+// ai-assistant.tsx
 "use client";
 
 import { askAI } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Bot, Loader2, Send, Sparkles, User } from "lucide-react";
+import { Bot, Check, Copy, Loader2, Send, Sparkles, User } from "lucide-react";
 import {
   Card,
-  CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -24,9 +24,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import React from "react";
-import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
-import { SidebarGroup, SidebarGroupLabel } from "../ui/sidebar";
+import { Avatar, AvatarFallback } from "../ui/avatar";
+import { SidebarGroupLabel } from "../ui/sidebar";
 
 const FormSchema = z.object({
   question: z.string().min(10, "Question must be at least 10 characters."),
@@ -37,16 +36,82 @@ type Conversation = {
   ai: string;
 };
 
+const CopyButton = ({ text }: { text: string }) => {
+  const [isCopied, setIsCopied] = React.useState(false);
+  const { toast } = useToast();
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(text).then(() => {
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+      toast({ title: "Copied to clipboard" });
+    });
+  };
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="absolute right-1 top-1 h-6 w-6 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+      onClick={handleCopy}
+    >
+      {isCopied ? (
+        <Check size={14} className="text-emerald-500" />
+      ) : (
+        <Copy size={14} />
+      )}
+      <span className="sr-only">Copy</span>
+    </Button>
+  );
+};
+
 export default function AiAssistant() {
   const [conversation, setConversation] = React.useState<Conversation[]>([]);
   const [isPending, startTransition] = React.useTransition();
   const { toast } = useToast();
-  const scrollAreaRef = React.useRef<HTMLDivElement>(null);
+
+  // Refs for measuring and scrolling
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const scrollViewportRef = React.useRef<HTMLDivElement>(null);
+
+  // Toggle scroll only when content taller than 300px
+  const [isScrollable, setIsScrollable] = React.useState(false);
+
+  // Observe content height changes
+  React.useEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver(() => {
+      setIsScrollable(el.scrollHeight > 300);
+    });
+
+    ro.observe(el);
+    // Initial check
+    setIsScrollable(el.scrollHeight > 300);
+
+    return () => {
+      ro.disconnect();
+    };
+  }, []);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: { question: "" },
   });
+
+  const scrollToBottom = React.useCallback(() => {
+    if (!isScrollable) return; // only scroll when scrollable
+    const vp = scrollViewportRef.current;
+    if (!vp) return;
+
+    requestAnimationFrame(() => {
+      vp.scrollTop = vp.scrollHeight;
+      setTimeout(() => {
+        vp.scrollTop = vp.scrollHeight;
+      }, 50);
+    });
+  }, [isScrollable]);
 
   const onSubmit = (data: z.infer<typeof FormSchema>) => {
     startTransition(async () => {
@@ -70,75 +135,83 @@ export default function AiAssistant() {
     });
   };
 
+  // Auto-scroll when messages change or while pending
   React.useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTo({
-        top: scrollAreaRef.current.scrollHeight,
-        behavior: "smooth",
-      });
-    }
-  }, [conversation]);
+    scrollToBottom();
+  }, [conversation, isPending, scrollToBottom]);
+
+  // Chat content (shared between ScrollArea and non-scroll)
+  const ChatContent = (
+    <div ref={contentRef} className="space-y-4 p-2 pb-14">
+      {conversation.length === 0 && (
+        <Card className="border-accent bg-accent/20">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">
+              Ask me anything!
+            </CardTitle>
+            <CardDescription className="text-xs">
+              e.g., "Where are most dolphin sightings?"
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+
+      {conversation.map((entry, index) => (
+        <React.Fragment key={index}>
+          <div className="flex items-start gap-3">
+            <Avatar className="h-8 w-8">
+              <AvatarFallback>
+                <User size={16} />
+              </AvatarFallback>
+            </Avatar>
+            <p className="rounded-lg bg-secondary p-3 text-sm">{entry.user}</p>
+          </div>
+
+          <div className="group relative flex items-start gap-3">
+            <Avatar className="h-8 w-8 border border-accent">
+              <AvatarFallback className="bg-accent/20 text-accent">
+                <Bot size={16} />
+              </AvatarFallback>
+            </Avatar>
+            <p className="flex-1 rounded-lg bg-secondary p-3 text-sm">
+              {entry.ai}
+            </p>
+            <CopyButton text={entry.ai} />
+          </div>
+        </React.Fragment>
+      ))}
+
+      {isPending && (
+        <div className="flex items-start gap-3">
+          <Avatar className="h-8 w-8 border border-accent">
+            <AvatarFallback className="bg-accent/20 text-accent">
+              <Loader2 size={16} className="animate-spin" />
+            </AvatarFallback>
+          </Avatar>
+          <p className="rounded-lg bg-secondary p-3 text-sm">Thinking...</p>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <div className="flex h-full flex-col p-2 mb-14">
+    <div className="flex h-full min-h-0 flex-col p-2">
       <SidebarGroupLabel className="flex items-center gap-2">
         <Sparkles className="text-accent" />
         AI Assistant
       </SidebarGroupLabel>
-      <div className="flex-1 overflow-hidden">
-        <ScrollArea className="h-full" ref={scrollAreaRef}>
-          <div className="space-y-2 p-2">
-            {conversation.length === 0 && (
-              <Card className="border-accent bg-accent/20">
-                <CardHeader>
-                  <CardTitle className="text-sm font-medium">
-                    Ask me anything!
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    e.g., "Where are most dolphin lat lon?"
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            )}
-            {conversation.map((entry, index) => (
-              <React.Fragment key={index}>
-                <div className="flex items-start gap-3">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback>
-                      <User size={16} />
-                    </AvatarFallback>
-                  </Avatar>
-                  <p className="rounded-lg bg-secondary p-3 text-sm">
-                    {entry.user}
-                  </p>
-                </div>
-                <div className="flex items-start gap-3">
-                  <Avatar className="h-8 w-8 border border-accent">
-                    <AvatarFallback className="bg-accent/20 text-accent">
-                      <Bot size={16} />
-                    </AvatarFallback>
-                  </Avatar>
-                  <p className="rounded-lg bg-secondary p-3 text-sm">
-                    {entry.ai}
-                  </p>
-                </div>
-              </React.Fragment>
-            ))}
-            {isPending && (
-              <div className="flex items-start gap-3">
-                <Avatar className="h-8 w-8 border border-accent">
-                  <AvatarFallback className="bg-accent/20 text-accent">
-                    <Loader2 size={16} className="animate-spin" />
-                  </AvatarFallback>
-                </Avatar>
-                <p className="rounded-lg bg-secondary p-3 text-sm">
-                  Thinking...
-                </p>
-              </div>
-            )}
-          </div>
-        </ScrollArea>
+
+      {/* parent must allow the scroll child to shrink */}
+      <div className="flex-1 max-h-[230px] overflow-scroll">
+        {isScrollable ? (
+          <ScrollArea className="h-full" viewportRef={scrollViewportRef}>
+            {ChatContent}
+          </ScrollArea>
+        ) : (
+          ChatContent
+        )}
       </div>
+
       <div className="mt-auto px-2 pb-2">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="relative">

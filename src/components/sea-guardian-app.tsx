@@ -9,6 +9,7 @@ import {
   SidebarHeader,
   SidebarFooter,
   SidebarSeparator,
+  SidebarRail,
 } from "@/components/ui/sidebar";
 import Header from "@/components/layout/header";
 import ControlPanel from "@/components/sidebar/control-panel";
@@ -36,6 +37,7 @@ export default function SeaGuardianApp() {
   return (
     <SidebarProvider defaultOpen>
       <Sidebar collapsible="icon" className="border-r border-sidebar-border">
+        <SidebarRail />
         <SidebarHeader className="p-0">
           <div className="flex h-14 items-center gap-2 p-4 lg:h-16">
             <Button
@@ -48,7 +50,7 @@ export default function SeaGuardianApp() {
                 <Waves size={24} />
               </Link>
             </Button>
-            <h1 className="text-lg font-semibold text-primary">Sea Species</h1>
+            <h1 className="text-lg font-semibold text-primary">Sea Guardian</h1>
           </div>
         </SidebarHeader>
         <SidebarContent>

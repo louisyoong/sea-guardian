@@ -29,10 +29,10 @@ const LayerToggle = ({
   onCheckedChange: (checked: boolean) => void;
   icon: React.ElementType;
 }) => (
-  <div className="flex items-center justify-between rounded-lg bg-secondary p-3">
-    <Label htmlFor={id} className="flex items-center gap-2">
-      <Icon className="h-5 w-5 text-secondary-foreground" />
-      <span>{label}</span>
+  <div className="flex items-center justify-between rounded-lg bg-secondary p-1">
+    <Label htmlFor={id} className="flex items-center gap-1">
+      <Icon className="h-4 w-4 text-secondary-foreground" />
+      <span className="text-xs">{label}</span>
     </Label>
     <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
   </div>
