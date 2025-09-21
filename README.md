@@ -1,40 +1,40 @@
-# 🌊 Sea Guardian
+# Sea Guardian
 
 > **AI-Powered Marine Conservation Platform**
 
 Sea Guardian is an interactive web application that combines 3D mapping technology with AI-powered analysis to help monitor and protect marine ecosystems. Built with Next.js, Google Maps API, and Google Genkit AI.
 
-## ✨ Features
+## Features
 
-### 🗺️ **Interactive 3D/2D Mapping**
+### **Interactive 3D/2D Mapping**
 
 - **3D Underwater View**: Immersive marine environment visualization
 - **2D Satellite View**: Traditional map interface with terrain data
 - **Real-time Toggle**: Seamless switching between map modes
 - **Focus Area**: Okinawa marine waters and surrounding regions
 
-### 🐋 **Species Monitoring System**
+### **Species Monitoring System**
 
 - **Marine Species**: Whales, Sea Turtles, Dolphins
 - **Visual Markers**: Custom SVG icons with color-coded species
 - **Interactive Tooltips**: Hover for detailed sighting information
 - **Realistic Data**: Based on actual marine research locations
 
-### 🛡️ **Protected Zone Management**
+### **Protected Zone Management**
 
 - **Conservation Areas**: Polygon overlays for protected regions
 - **Protection Levels**: High/Medium conservation classifications
 - **Interactive Details**: Click zones for detailed information
 - **Visual Indicators**: Color-coded protection status
 
-### 🤖 **AI-Powered Assistant**
+### **AI-Powered Assistant**
 
 - **Natural Language Queries**: "Where are most dolphin sightings?"
 - **Coordinate Processing**: "Show me lat lon 26.185, 127.6"
 - **Dynamic Polygon Creation**: AI generates circular areas from coordinates
 - **Contextual Responses**: Uses real map data for intelligent answers
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -99,7 +99,7 @@ Sea Guardian is an interactive web application that combines 3D mapping technolo
 - **3D Rendering**: Google Maps 3D API
 - **Interactive Elements**: Custom React components
 
-## 📊 Data Structure
+## Data Structure
 
 The application uses GeoJSON format for spatial data:
 
@@ -138,7 +138,7 @@ The application uses GeoJSON format for spatial data:
 }
 ```
 
-## 🤖 AI Features
+## AI Features
 
 ### **Smart Coordinate Processing**
 
@@ -165,7 +165,7 @@ const polygon = createCircularPolygon(
 - **Conservation Info**: "Why is this area protected?"
 - **Data Analysis**: "What species are in this region?"
 
-## 🎨 Design System
+## Design System
 
 ### **Color Palette**
 
@@ -205,7 +205,7 @@ sea-guardian/
 └── public/                  # Static assets
 ```
 
-## 🔧 Available Scripts
+## Available Scripts
 
 ```bash
 # Development
@@ -222,7 +222,7 @@ npm run lint            # Run ESLint
 npm run typecheck       # TypeScript type checking
 ```
 
-## 🌍 Demo Scenarios
+## Demo Scenarios
 
 ### **Scenario 1: Species Research**
 
@@ -242,7 +242,7 @@ npm run typecheck       # TypeScript type checking
 2. View conservation levels and boundaries
 3. AI explains protection rationale
 
-## 🤝 Contributing
+## Contributing
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
@@ -250,18 +250,18 @@ npm run typecheck       # TypeScript type checking
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - **Google Maps API** for 3D mapping capabilities
 - **Google Genkit** for AI integration
 - **Radix UI** for accessible component primitives
 - **Marine conservation organizations** for data inspiration
 
-## 📞 Support
+## Support
 
 - **Issues**: [GitHub Issues](https://github.com/louisyoong/sea-guardian/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/louisyoong/sea-guardian/discussions)
