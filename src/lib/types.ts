@@ -7,3 +7,16 @@ export type OverlayState = {
 };
 
 export type Species = 'whales' | 'turtles' | 'dolphins';
+
+export type UserPolygon = {
+  coordinates: number[][];
+  name: string;
+  message: string;
+};
+
+export type AIResponse = {
+  question: string;
+  answer: string;
+  error?: string;
+  polygonData?: UserPolygon;
+};

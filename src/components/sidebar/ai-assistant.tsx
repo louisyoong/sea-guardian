@@ -4,7 +4,16 @@
 import { askAI } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Bot, Check, Copy, Loader2, Send, Sparkles, User } from "lucide-react";
+import {
+  Bot,
+  Check,
+  Copy,
+  Loader2,
+  Send,
+  Sparkles,
+  User,
+  MapPin,
+} from "lucide-react";
 import {
   Card,
   CardHeader,
@@ -26,6 +35,7 @@ import { z } from "zod";
 import React from "react";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { SidebarGroupLabel } from "../ui/sidebar";
+import type { AIResponse, UserPolygon } from "@/lib/types";
 
 const FormSchema = z.object({
   question: z.string().min(10, "Question must be at least 10 characters."),
@@ -34,6 +44,7 @@ const FormSchema = z.object({
 type Conversation = {
   user: string;
   ai: string;
+  polygonData?: UserPolygon;
 };
 
 const CopyButton = ({ text }: { text: string }) => {
@@ -65,7 +76,11 @@ const CopyButton = ({ text }: { text: string }) => {
   );
 };
 
-export default function AiAssistant() {
+interface AiAssistantProps {
+  onPolygonCreated?: (polygon: UserPolygon) => void;
+}
+
+export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
   const [conversation, setConversation] = React.useState<Conversation[]>([]);
   const [isPending, startTransition] = React.useTransition();
   const { toast } = useToast();
@@ -117,7 +132,7 @@ export default function AiAssistant() {
     startTransition(async () => {
       const formData = new FormData();
       formData.append("question", data.question);
-      const result = await askAI(null, formData);
+      const result = (await askAI(null, formData)) as AIResponse;
 
       if (result.error) {
         toast({
@@ -126,10 +141,23 @@ export default function AiAssistant() {
           description: result.error,
         });
       } else if (result.answer && result.question) {
-        setConversation((prev) => [
-          ...prev,
-          { user: result.question as string, ai: result.answer as string },
-        ]);
+        const newEntry: Conversation = {
+          user: result.question as string,
+          ai: result.answer as string,
+          polygonData: result.polygonData,
+        };
+
+        setConversation((prev) => [...prev, newEntry]);
+
+        // If polygon data was created, notify parent component
+        if (result.polygonData && onPolygonCreated) {
+          onPolygonCreated(result.polygonData);
+          toast({
+            title: "Circular Area Created",
+            description: `Added "${result.polygonData.name}" to the map`,
+          });
+        }
+
         form.reset();
       }
     });
@@ -149,8 +177,11 @@ export default function AiAssistant() {
             <CardTitle className="text-sm font-medium">
               Ask me anything!
             </CardTitle>
-            <CardDescription className="text-xs">
-              e.g., "Where are most dolphin sightings?"
+            <CardDescription className="text-xs space-y-1">
+              <div>
+                📍 <strong>Show coordinates:</strong> "Show me lat lon 26.185,
+                127.6"
+              </div>
             </CardDescription>
           </CardHeader>
         </Card>
@@ -170,12 +201,23 @@ export default function AiAssistant() {
           <div className="group relative flex items-start gap-3">
             <Avatar className="h-8 w-8 border border-accent">
               <AvatarFallback className="bg-accent/20 text-accent">
-                <Bot size={16} />
+                {entry.polygonData ? <MapPin size={16} /> : <Bot size={16} />}
               </AvatarFallback>
             </Avatar>
-            <p className="flex-1 rounded-lg bg-secondary p-3 text-sm">
-              {entry.ai}
-            </p>
+            <div className="flex-1 rounded-lg bg-secondary p-3 text-sm">
+              <p>{entry.ai}</p>
+              {entry.polygonData && (
+                <div className="mt-2 p-2 bg-accent/10 rounded border-l-2 border-accent">
+                  <div className="flex items-center gap-1 text-xs text-accent font-medium">
+                    <MapPin size={12} />
+                    {entry.polygonData.name}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {entry.polygonData.message}
+                  </div>
+                </div>
+              )}
+            </div>
             <CopyButton text={entry.ai} />
           </div>
         </React.Fragment>
@@ -222,7 +264,7 @@ export default function AiAssistant() {
                 <FormItem>
                   <FormControl>
                     <Textarea
-                      placeholder="Ask about the map data..."
+                      placeholder="Ask about species..."
                       className="min-h-[60px] resize-none pr-12"
                       {...field}
                       disabled={isPending}

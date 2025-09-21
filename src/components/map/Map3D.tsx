@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { OverlayState, Species } from "@/lib/types";
+import type { OverlayState, Species, UserPolygon } from "@/lib/types";
 import { speciesInfo } from "@/lib/species";
 import {
   speciesSightings,
@@ -19,6 +19,7 @@ type Map3DProps = {
   range?: number; // camera distance (meters)
   mode?: "HYBRID" | "SATELLITE" | "VECTOR";
   overlays: OverlayState;
+  userPolygons: UserPolygon[];
   className?: string;
   style?: React.CSSProperties;
 };
@@ -30,6 +31,7 @@ export default function Map3D({
   range = 1200,
   mode = "HYBRID",
   overlays,
+  userPolygons,
   className,
   style,
 }: Map3DProps) {
@@ -411,11 +413,41 @@ export default function Map3D({
       }
     }
 
+    // ✅ User-defined polygons (circular areas)
+    const userPolygonColors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57'];
+    
+    for (const [index, userPolygon] of userPolygons.entries()) {
+      const coords = userPolygon.coordinates.map(([lng, lat]) => ({ lat, lng }));
+      const center = avgBoundsCenter(coords);
+      const color = userPolygonColors[index % userPolygonColors.length];
+
+      const poly = new Polygon3DInteractiveElement({
+        strokeColor: color,
+        strokeWidth: 10,
+        fillColor: color + '88', // Add transparency
+        drawsOccludedSegments: false,
+      });
+      (poly as any).outerCoordinates = coords;
+
+      poly.addEventListener("gmp-click", () => {
+        openSharedPopover({
+          anchor: center,
+          title: userPolygon.name,
+          lat: center.lat,
+          lng: center.lng,
+          lines: [userPolygon.message],
+        });
+      });
+
+      map3d.append(poly);
+      ctx.nodes.push(poly);
+    }
+
     return () => {
       clearNodes();
       if (ctx.popover) ctx.popover.open = false;
     };
-  }, [ready, overlays]);
+  }, [ready, overlays, userPolygons]);
 
   return (
     <div

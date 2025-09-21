@@ -15,7 +15,7 @@ import Header from "@/components/layout/header";
 import ControlPanel from "@/components/sidebar/control-panel";
 import AiAssistant from "@/components/sidebar/ai-assistant";
 import MapView from "@/components/map/map-view";
-import type { OverlayState } from "@/lib/types";
+import type { OverlayState, UserPolygon } from "@/lib/types";
 import { Waves } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -31,8 +31,13 @@ const initialOverlays: OverlayState = {
 export default function SeaGuardianApp() {
   const [overlays, setOverlays] = useState<OverlayState>(initialOverlays);
   const [is3D, setIs3D] = useState(true);
+  const [userPolygons, setUserPolygons] = useState<UserPolygon[]>([]);
 
   const toggle3D = () => setIs3D((prev) => !prev);
+
+  const handlePolygonCreated = (polygon: UserPolygon) => {
+    setUserPolygons(prev => [...prev, polygon]);
+  };
 
   return (
     <SidebarProvider defaultOpen>
@@ -58,13 +63,13 @@ export default function SeaGuardianApp() {
         </SidebarContent>
         <SidebarSeparator />
         <SidebarFooter className="p-0">
-          <AiAssistant />
+          <AiAssistant onPolygonCreated={handlePolygonCreated} />
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
         <Header is3D={is3D} onToggle3D={toggle3D} />
         <div className="flex-1 overflow-hidden">
-          <MapView overlays={overlays} is3D={is3D} />
+          <MapView overlays={overlays} is3D={is3D} userPolygons={userPolygons} />
         </div>
       </SidebarInset>
     </SidebarProvider>

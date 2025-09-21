@@ -1,6 +1,7 @@
 'use server';
 
 import { answerSpeciesQuestion } from '@/ai/flows/answer-species-questions';
+import { createPolygonFromCoordinates } from '@/ai/flows/create-polygon-from-coordinates';
 import { allMapData } from '@/lib/map-data';
 
 export async function askAI(
@@ -21,6 +22,26 @@ export async function askAI(
   }
 
   try {
+    // First, check if the question contains coordinates for polygon creation
+    const polygonResult = await createPolygonFromCoordinates({
+      userPrompt: question,
+    });
+
+    if (polygonResult.hasCoordinates && polygonResult.coordinates) {
+      // Return polygon data instead of regular AI response
+      return { 
+        question, 
+        answer: `Created polygon: ${polygonResult.polygonName}\n${polygonResult.message}`, 
+        error: undefined,
+        polygonData: {
+          coordinates: polygonResult.coordinates,
+          name: polygonResult.polygonName || 'User-defined Area',
+          message: polygonResult.message
+        }
+      };
+    }
+
+    // Otherwise, proceed with regular species question flow
     const mapDataString = JSON.stringify(allMapData);
     const result = await answerSpeciesQuestion({
       question,

@@ -16,7 +16,7 @@ import {
   observationRoutes,
 } from "@/lib/map-data";
 import { speciesInfo } from "@/lib/species";
-import type { OverlayState, Species } from "@/lib/types";
+import type { OverlayState, Species, UserPolygon } from "@/lib/types";
 import { Card, CardContent } from "../ui/card";
 
 const TOKYO_BAY_CENTER = { lat: 26.185, lng: 127.6 };
@@ -183,7 +183,7 @@ const SpeciesMarkerWithTooltip = ({
   );
 };
 
-const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
+const MapFeatures = ({ overlays, userPolygons }: { overlays: OverlayState; userPolygons: UserPolygon[] }) => {
   const map = useMap();
   const mapsLib = useMapsLibrary("maps");
 
@@ -285,11 +285,46 @@ const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
       });
     }
 
+    // ✅ User-defined polygons (circular areas)
+    userPolygons.forEach((userPolygon, index) => {
+      const paths = userPolygon.coordinates.map(([lng, lat]) => ({ lat, lng }));
+
+      // Create a pulsing effect for user polygons
+      const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57'];
+      const color = colors[index % colors.length];
+
+      const polygon = new mapsLib.Polygon({
+        paths,
+        strokeColor: color,
+        strokeOpacity: 0.9,
+        strokeWeight: 3,
+        fillColor: color,
+        fillOpacity: 0.25,
+        map,
+      });
+
+      const bounds = new google.maps.LatLngBounds();
+      paths.forEach((p) => bounds.extend(p));
+      const center = bounds.getCenter();
+
+      polygon.addListener("mouseover", () => {
+        setHovered({
+          title: userPolygon.name,
+          subtitle: userPolygon.message,
+          lat: center.lat(),
+          lng: center.lng(),
+        });
+      });
+      polygon.addListener("mouseout", () => setHovered(null));
+
+      polys.push(polygon);
+    });
+
     return () => {
       polys.forEach((p) => p.setMap(null));
       lines.forEach((l) => l.setMap(null));
     };
-  }, [map, mapsLib, overlays]);
+  }, [map, mapsLib, overlays, userPolygons]);
 
   return (
     <>
@@ -327,9 +362,10 @@ const MapFeatures = ({ overlays }: { overlays: OverlayState }) => {
 type MapViewProps = {
   overlays: OverlayState;
   is3D: boolean;
+  userPolygons: UserPolygon[];
 };
 
-export default function MapView({ overlays, is3D }: MapViewProps) {
+export default function MapView({ overlays, is3D, userPolygons }: MapViewProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const mapId = process.env.NEXT_PUBLIC_MAP_ID;
 
@@ -366,6 +402,7 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
           range={1200}
           mode="HYBRID"
           overlays={overlays}
+          userPolygons={userPolygons}
         />
       </div>
     );
@@ -381,7 +418,7 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Set <code>NEXT_PUBLIC_MAP_ID</code> in your{" "}
-              <code>.env.local</code>. Ensure it’s a vector style with 3D
+              <code>.env.local</code>. Ensure it's a vector style with 3D
               buildings enabled.
             </p>
           </CardContent>
@@ -404,7 +441,7 @@ export default function MapView({ overlays, is3D }: MapViewProps) {
           className="h-full w-full"
         >
           <CenterTracker onChange={setLiveCenter} />
-          <MapFeatures overlays={overlays} />
+          <MapFeatures overlays={overlays} userPolygons={userPolygons} />
         </Map>
       </div>
     </APIProvider>
