@@ -13,6 +13,8 @@ import {
   Sparkles,
   User,
   MapPin,
+  X,
+  Trash2,
 } from "lucide-react";
 import {
   Card,
@@ -20,7 +22,6 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Form,
   FormControl,
@@ -34,7 +35,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import React from "react";
 import { Avatar, AvatarFallback } from "../ui/avatar";
-import { SidebarGroupLabel } from "../ui/sidebar";
+import { cn } from "@/lib/utils";
 import type { AIResponse, UserPolygon } from "@/lib/types";
 import { formatCoordinate, polygonCenter } from "@/lib/polygon-utils";
 
@@ -86,38 +87,21 @@ const CopyButton = ({ text }: { text: string }) => {
 interface AiAssistantProps {
   /** Adds the area to the map; may return it with its assigned id/color. */
   onPolygonCreated?: (polygon: UserPolygon) => UserPolygon | void;
+  open: boolean;
+  onClose: () => void;
 }
 
-export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
+export default function AiAssistant({
+  onPolygonCreated,
+  open,
+  onClose,
+}: AiAssistantProps) {
   const [conversation, setConversation] = React.useState<Conversation[]>([]);
   const [isPending, startTransition] = React.useTransition();
   const { toast } = useToast();
 
-  // Refs for measuring and scrolling
-  const contentRef = React.useRef<HTMLDivElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const scrollViewportRef = React.useRef<HTMLDivElement>(null);
-
-  // Toggle scroll only when content taller than 300px
-  const [isScrollable, setIsScrollable] = React.useState(false);
-
-  // Observe content height changes
-  React.useEffect(() => {
-    const el = contentRef.current;
-    if (!el) return;
-
-    const ro = new ResizeObserver(() => {
-      setIsScrollable(el.scrollHeight > 300);
-    });
-
-    ro.observe(el);
-    // Initial check
-    setIsScrollable(el.scrollHeight > 300);
-
-    return () => {
-      ro.disconnect();
-    };
-  }, []);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
@@ -125,17 +109,12 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
   });
 
   const scrollToBottom = React.useCallback(() => {
-    if (!isScrollable) return; // only scroll when scrollable
-    const vp = scrollViewportRef.current;
-    if (!vp) return;
-
+    const el = scrollRef.current;
+    if (!el) return;
     requestAnimationFrame(() => {
-      vp.scrollTop = vp.scrollHeight;
-      setTimeout(() => {
-        vp.scrollTop = vp.scrollHeight;
-      }, 50);
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     });
-  }, [isScrollable]);
+  }, []);
 
   const onSubmit = (data: z.infer<typeof FormSchema>) => {
     startTransition(async () => {
@@ -179,9 +158,23 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
     scrollToBottom();
   }, [conversation, isPending, scrollToBottom]);
 
-  // Chat content (shared between ScrollArea and non-scroll)
+  // Focus the input when the panel opens; Escape closes it.
+  React.useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => textareaRef.current?.focus(), 150);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, onClose]);
+
+  // Chat messages
   const ChatContent = (
-    <div ref={contentRef} className="space-y-4 p-2 pb-14">
+    <div className="space-y-4 p-3">
       {conversation.length === 0 && (
         <Card className="border-accent/50 bg-accent/10 shadow-none">
           <CardHeader className="space-y-2 p-3">
@@ -281,24 +274,56 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col p-2">
-      <SidebarGroupLabel className="flex items-center gap-2">
-        <Sparkles className="text-accent" />
-        AI Assistant
-      </SidebarGroupLabel>
-
-      {/* parent must allow the scroll child to shrink */}
-      <div className="flex-1 max-h-[230px] overflow-y-auto">
-        {isScrollable ? (
-          <ScrollArea className="h-full" viewportRef={scrollViewportRef}>
-            {ChatContent}
-          </ScrollArea>
-        ) : (
-          ChatContent
+    <section
+      aria-label="AI Assistant"
+      aria-hidden={!open}
+      className={cn(
+        "absolute right-3 top-3 z-20 flex h-[min(560px,calc(100%-6rem))] w-[min(380px,calc(100%-1.5rem))] origin-top-right flex-col overflow-hidden rounded-2xl border bg-background/95 shadow-2xl backdrop-blur-md transition-all duration-200",
+        open
+          ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
+          : "pointer-events-none invisible -translate-y-2 scale-95 opacity-0"
+      )}
+    >
+      <div className="flex items-center gap-2 border-b px-3 py-2.5">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent/15 text-accent">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold leading-tight">AI Assistant</h2>
+          <p className="text-[11px] leading-tight text-muted-foreground">
+            Marine life Q&amp;A · area mapping
+          </p>
+        </div>
+        {conversation.length > 0 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+            onClick={() => setConversation([])}
+            disabled={isPending}
+            title="Clear conversation"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span className="sr-only">Clear conversation</span>
+          </Button>
         )}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground"
+          onClick={onClose}
+          title="Close (Esc)"
+        >
+          <X className="h-4 w-4" />
+          <span className="sr-only">Close</span>
+        </Button>
       </div>
 
-      <div className="mt-auto px-2 pb-2">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        {ChatContent}
+      </div>
+
+      <div className="border-t p-3">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="relative">
             <FormField
@@ -352,6 +377,6 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
           </form>
         </Form>
       </div>
-    </div>
+    </section>
   );
 }

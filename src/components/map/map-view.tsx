@@ -364,9 +364,15 @@ type MapViewProps = {
   overlays: OverlayState;
   is3D: boolean;
   userPolygons: UserPolygon[];
+  theme?: "light" | "dark";
 };
 
-export default function MapView({ overlays, is3D, userPolygons }: MapViewProps) {
+export default function MapView({
+  overlays,
+  is3D,
+  userPolygons,
+  theme = "light",
+}: MapViewProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const mapId = process.env.NEXT_PUBLIC_MAP_ID;
 
@@ -432,7 +438,10 @@ export default function MapView({ overlays, is3D, userPolygons }: MapViewProps) 
     <APIProvider apiKey={apiKey}>
       <div className="relative h-full w-full">
         <Map
-          defaultCenter={TOKYO_BAY_CENTER}
+          // colorScheme only applies when the map is created, so remount on change
+          key={theme}
+          colorScheme={theme === "dark" ? "DARK" : "LIGHT"}
+          defaultCenter={liveCenter}
           defaultZoom={11}
           mapId={mapId}
           tilt={0}

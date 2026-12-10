@@ -46,7 +46,7 @@ const answerSpeciesQuestionFlow = ai.defineFlow(
     outputSchema: AnswerSpeciesQuestionOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    return output!;
-  }
+  const {output} = await prompt(input);   // calls the model
+  return output!;                          // { answer: string }
+}
 );
