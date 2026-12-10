@@ -7,6 +7,39 @@ export interface Coordinate {
   lng: number;
 }
 
+/** Colors cycled through for user-created areas (shared by sidebar and maps). */
+export const USER_POLYGON_COLORS = [
+  "#ff6b6b",
+  "#4ecdc4",
+  "#45b7d1",
+  "#96ceb4",
+  "#feca57",
+];
+
+/**
+ * Center of a closed [lng, lat] ring (ignores the duplicated closing point).
+ */
+export function polygonCenter(coordinates: number[][]): Coordinate {
+  const ring =
+    coordinates.length > 1 &&
+    coordinates[0][0] === coordinates[coordinates.length - 1][0] &&
+    coordinates[0][1] === coordinates[coordinates.length - 1][1]
+      ? coordinates.slice(0, -1)
+      : coordinates;
+  const sum = ring.reduce(
+    (acc, [lng, lat]) => ({ lat: acc.lat + lat, lng: acc.lng + lng }),
+    { lat: 0, lng: 0 }
+  );
+  return { lat: sum.lat / ring.length, lng: sum.lng / ring.length };
+}
+
+/** "26.185°N, 127.600°E" */
+export function formatCoordinate({ lat, lng }: Coordinate, digits = 3): string {
+  const latDir = lat >= 0 ? "N" : "S";
+  const lngDir = lng >= 0 ? "E" : "W";
+  return `${Math.abs(lat).toFixed(digits)}°${latDir}, ${Math.abs(lng).toFixed(digits)}°${lngDir}`;
+}
+
 /**
  * Creates a circular polygon around a center point
  * @param center - The center coordinates

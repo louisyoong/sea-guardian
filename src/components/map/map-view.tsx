@@ -17,12 +17,13 @@ import {
 } from "@/lib/map-data";
 import { speciesInfo } from "@/lib/species";
 import type { OverlayState, Species, UserPolygon } from "@/lib/types";
+import { USER_POLYGON_COLORS } from "@/lib/polygon-utils";
 import { Card, CardContent } from "../ui/card";
 
 const TOKYO_BAY_CENTER = { lat: 26.185, lng: 127.6 };
 
 // Load the real 3D map client-side only
-const Map3D = dynamic(() => import("./map3D"), { ssr: false });
+const Map3D = dynamic(() => import("./Map3D"), { ssr: false });
 
 const SpeciesMarker = ({
   species,
@@ -188,7 +189,7 @@ const MapFeatures = ({ overlays, userPolygons }: { overlays: OverlayState; userP
   const mapsLib = useMapsLibrary("maps");
 
   const visibleSpecies = speciesSightings.features.filter(
-    (f) => overlays[f.properties.species as Species]
+    (f) => !!f.properties && overlays[f.properties.species as Species]
   );
 
   const [hovered, setHovered] = React.useState<{
@@ -289,9 +290,9 @@ const MapFeatures = ({ overlays, userPolygons }: { overlays: OverlayState; userP
     userPolygons.forEach((userPolygon, index) => {
       const paths = userPolygon.coordinates.map(([lng, lat]) => ({ lat, lng }));
 
-      // Create a pulsing effect for user polygons
-      const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57'];
-      const color = colors[index % colors.length];
+      const color =
+        userPolygon.color ??
+        USER_POLYGON_COLORS[index % USER_POLYGON_COLORS.length];
 
       const polygon = new mapsLib.Polygon({
         paths,

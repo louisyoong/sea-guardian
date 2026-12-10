@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Sidebar,
   SidebarProvider,
@@ -14,6 +14,8 @@ import {
 import Header from "@/components/layout/header";
 import ControlPanel from "@/components/sidebar/control-panel";
 import AiAssistant from "@/components/sidebar/ai-assistant";
+import UserAreas from "@/components/sidebar/user-areas";
+import { USER_POLYGON_COLORS } from "@/lib/polygon-utils";
 import MapView from "@/components/map/map-view";
 import type { OverlayState, UserPolygon } from "@/lib/types";
 import { Waves } from "lucide-react";
@@ -35,9 +37,23 @@ export default function SeaGuardianApp() {
 
   const toggle3D = () => setIs3D((prev) => !prev);
 
-  const handlePolygonCreated = (polygon: UserPolygon) => {
-    setUserPolygons(prev => [...prev, polygon]);
+  const colorIndex = useRef(0);
+
+  // Give each area a stable id and color, so removing one doesn't recolor the rest.
+  const handlePolygonCreated = (polygon: UserPolygon): UserPolygon => {
+    const area: UserPolygon = {
+      ...polygon,
+      id: `area-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      color: USER_POLYGON_COLORS[colorIndex.current++ % USER_POLYGON_COLORS.length],
+    };
+    setUserPolygons((prev) => [...prev, area]);
+    return area;
   };
+
+  const removePolygon = (id: string) =>
+    setUserPolygons((prev) => prev.filter((p) => p.id !== id));
+
+  const clearPolygons = () => setUserPolygons([]);
 
   return (
     <SidebarProvider defaultOpen>
@@ -60,6 +76,11 @@ export default function SeaGuardianApp() {
         </SidebarHeader>
         <SidebarContent>
           <ControlPanel overlays={overlays} setOverlays={setOverlays} />
+          <UserAreas
+            areas={userPolygons}
+            onRemove={removePolygon}
+            onClear={clearPolygons}
+          />
         </SidebarContent>
         <SidebarSeparator />
         <SidebarFooter className="p-0">

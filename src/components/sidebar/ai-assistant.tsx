@@ -36,6 +36,13 @@ import React from "react";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import { SidebarGroupLabel } from "../ui/sidebar";
 import type { AIResponse, UserPolygon } from "@/lib/types";
+import { formatCoordinate, polygonCenter } from "@/lib/polygon-utils";
+
+const EXAMPLE_PROMPTS = [
+  { label: "Mark an area", prompt: "Show me lat lon 26.185, 127.6" },
+  { label: "Conservation zone", prompt: "Create a conservation zone at 26.3, 127.8" },
+  { label: "Whale sightings", prompt: "Where have whales been sighted recently?" },
+];
 
 const FormSchema = z.object({
   question: z.string().min(10, "Question must be at least 10 characters."),
@@ -77,7 +84,8 @@ const CopyButton = ({ text }: { text: string }) => {
 };
 
 interface AiAssistantProps {
-  onPolygonCreated?: (polygon: UserPolygon) => void;
+  /** Adds the area to the map; may return it with its assigned id/color. */
+  onPolygonCreated?: (polygon: UserPolygon) => UserPolygon | void;
 }
 
 export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
@@ -87,6 +95,7 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
 
   // Refs for measuring and scrolling
   const contentRef = React.useRef<HTMLDivElement>(null);
+  const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const scrollViewportRef = React.useRef<HTMLDivElement>(null);
 
   // Toggle scroll only when content taller than 300px
@@ -141,22 +150,24 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
           description: result.error,
         });
       } else if (result.answer && result.question) {
-        const newEntry: Conversation = {
-          user: result.question as string,
-          ai: result.answer as string,
-          polygonData: result.polygonData,
-        };
-
-        setConversation((prev) => [...prev, newEntry]);
-
-        // If polygon data was created, notify parent component
-        if (result.polygonData && onPolygonCreated) {
-          onPolygonCreated(result.polygonData);
+        // If polygon data was created, add it to the map (parent assigns its color)
+        let polygonData = result.polygonData;
+        if (polygonData && onPolygonCreated) {
+          polygonData = onPolygonCreated(polygonData) ?? polygonData;
           toast({
-            title: "Circular Area Created",
-            description: `Added "${result.polygonData.name}" to the map`,
+            title: "Area added to map",
+            description: polygonData.name,
           });
         }
+
+        setConversation((prev) => [
+          ...prev,
+          {
+            user: result.question as string,
+            ai: result.answer as string,
+            polygonData,
+          },
+        ]);
 
         form.reset();
       }
@@ -172,17 +183,34 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
   const ChatContent = (
     <div ref={contentRef} className="space-y-4 p-2 pb-14">
       {conversation.length === 0 && (
-        <Card className="border-accent bg-accent/20">
-          <CardHeader>
+        <Card className="border-accent/50 bg-accent/10 shadow-none">
+          <CardHeader className="space-y-2 p-3">
             <CardTitle className="text-sm font-medium">
-              Ask me anything!
+              Ask about marine life, or mark an area
             </CardTitle>
-            <CardDescription className="text-xs space-y-1">
-              <div>
-                📍 <strong>Show coordinates:</strong> "Show me lat lon 26.185,
-                127.6"
-              </div>
+            <CardDescription className="text-xs">
+              Include a latitude and longitude (e.g. 26.185, 127.6) to draw a
+              5.5&nbsp;km circle on the map. Try one:
             </CardDescription>
+            <div className="flex flex-wrap gap-1.5">
+              {EXAMPLE_PROMPTS.map((ex) => (
+                <button
+                  key={ex.label}
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => {
+                    form.setValue("question", ex.prompt, {
+                      shouldValidate: true,
+                    });
+                    textareaRef.current?.focus();
+                  }}
+                  title={ex.prompt}
+                  className="rounded-full border border-accent/40 bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-accent hover:bg-accent/20 disabled:opacity-50"
+                >
+                  {ex.label}
+                </button>
+              ))}
+            </div>
           </CardHeader>
         </Card>
       )}
@@ -205,17 +233,33 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 rounded-lg bg-secondary p-3 text-sm">
-              <p>{entry.ai}</p>
-              {entry.polygonData && (
-                <div className="mt-2 p-2 bg-accent/10 rounded border-l-2 border-accent">
-                  <div className="flex items-center gap-1 text-xs text-accent font-medium">
-                    <MapPin size={12} />
-                    {entry.polygonData.name}
+              {entry.polygonData ? (
+                <div
+                  className="rounded-md border-l-4 bg-background/60 p-2"
+                  style={{
+                    borderLeftColor:
+                      entry.polygonData.color ?? "hsl(var(--accent))",
+                  }}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-medium">
+                    <MapPin
+                      size={12}
+                      style={{ color: entry.polygonData.color }}
+                    />
+                    Area added to map
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {entry.polygonData.message}
+                  <div className="mt-1 text-xs">
+                    {entry.polygonData.name.replace(/\s[\d.]+°[NS],.*$/, "")}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                    {formatCoordinate(
+                      polygonCenter(entry.polygonData.coordinates)
+                    )}{" "}
+                    · 5.5 km radius
                   </div>
                 </div>
+              ) : (
+                <p className="whitespace-pre-wrap">{entry.ai}</p>
               )}
             </div>
             <CopyButton text={entry.ai} />
@@ -244,7 +288,7 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
       </SidebarGroupLabel>
 
       {/* parent must allow the scroll child to shrink */}
-      <div className="flex-1 max-h-[230px] overflow-scroll">
+      <div className="flex-1 max-h-[230px] overflow-y-auto">
         {isScrollable ? (
           <ScrollArea className="h-full" viewportRef={scrollViewportRef}>
             {ChatContent}
@@ -264,13 +308,31 @@ export default function AiAssistant({ onPolygonCreated }: AiAssistantProps) {
                 <FormItem>
                   <FormControl>
                     <Textarea
-                      placeholder="Ask about species..."
+                      placeholder="Ask about species, or enter lat, lng…"
                       className="min-h-[60px] resize-none pr-12"
                       {...field}
+                      ref={(el) => {
+                        field.ref(el);
+                        textareaRef.current = el;
+                      }}
                       disabled={isPending}
+                      onKeyDown={(e) => {
+                        // Enter sends, Shift+Enter adds a new line
+                        if (
+                          e.key === "Enter" &&
+                          !e.shiftKey &&
+                          !e.nativeEvent.isComposing
+                        ) {
+                          e.preventDefault();
+                          form.handleSubmit(onSubmit)();
+                        }
+                      }}
                     />
                   </FormControl>
                   <FormMessage className="text-xs" />
+                  <p className="px-1 text-[10px] text-muted-foreground">
+                    Enter to send · Shift+Enter for a new line
+                  </p>
                 </FormItem>
               )}
             />

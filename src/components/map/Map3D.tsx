@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { OverlayState, Species, UserPolygon } from "@/lib/types";
+import { USER_POLYGON_COLORS } from "@/lib/polygon-utils";
 import { speciesInfo } from "@/lib/species";
 import {
   speciesSightings,
@@ -414,17 +415,20 @@ export default function Map3D({
     }
 
     // ✅ User-defined polygons (circular areas)
-    const userPolygonColors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57'];
-    
     for (const [index, userPolygon] of userPolygons.entries()) {
-      const coords = userPolygon.coordinates.map(([lng, lat]) => ({ lat, lng }));
+      const coords = userPolygon.coordinates.map(([lng, lat]) => ({
+        lat,
+        lng,
+      }));
       const center = avgBoundsCenter(coords);
-      const color = userPolygonColors[index % userPolygonColors.length];
+      const color =
+        userPolygon.color ??
+        USER_POLYGON_COLORS[index % USER_POLYGON_COLORS.length];
 
       const poly = new Polygon3DInteractiveElement({
         strokeColor: color,
         strokeWidth: 10,
-        fillColor: color + '88', // Add transparency
+        fillColor: color + "88", // Add transparency
         drawsOccludedSegments: false,
       });
       (poly as any).outerCoordinates = coords;
